@@ -1,18 +1,105 @@
-// NEBULA HUB — Renderer (SDL2 wrapper)
+// NEBULA HUB — Renderer (SDL2 + FreeType)
 
 #include "renderer.h"
 #include <cstring>
 #include <cmath>
 #include <algorithm>
+#include <vector>
 
-Renderer::Renderer(SDL_Renderer* r) : sdl_(r) {}
+static std::vector<uint32_t> decodeUtf8(const std::string& text) {
+    std::vector<uint32_t> out;
+    for (size_t i = 0; i < text.size();) {
+        unsigned char c = (unsigned char)text[i++];
+        if (c < 0x80) {
+            out.push_back(c);
+        } else if ((c & 0xE0) == 0xC0 && i < text.size()) {
+            uint32_t cp = ((uint32_t)(c & 0x1F) << 6) |
+                          ((unsigned char)text[i++] & 0x3F);
+            out.push_back(cp);
+        } else if ((c & 0xF0) == 0xE0 && i + 1 < text.size()) {
+            uint32_t cp = ((uint32_t)(c & 0x0F) << 12) |
+                          ((uint32_t)((unsigned char)text[i] & 0x3F) << 6) |
+                          ((unsigned char)text[i + 1] & 0x3F);
+            i += 2;
+            out.push_back(cp);
+        } else if ((c & 0xF8) == 0xF0 && i + 2 < text.size()) {
+            uint32_t cp = ((uint32_t)(c & 0x07) << 18) |
+                          ((uint32_t)((unsigned char)text[i] & 0x3F) << 12) |
+                          ((uint32_t)((unsigned char)text[i + 1] & 0x3F) << 6) |
+                          ((unsigned char)text[i + 2] & 0x3F);
+            i += 3;
+            out.push_back(cp);
+        } else {
+            out.push_back(0xFFFD);
+        }
+    }
+    return out;
+}
+
+Renderer::Renderer(SDL_Renderer* r) : sdl_(r) {
+    if (FT_Init_FreeType(&ftLibrary_) != 0) return;
+    FT_New_Face(ftLibrary_, "app0:/assets/fonts/NotoSans-Regular.ttf", 0, &regularFace_);
+    FT_New_Face(ftLibrary_, "app0:/assets/fonts/NotoSans-Bold.ttf", 0, &boldFace_);
+    if (!boldFace_) boldFace_ = regularFace_;
+}
 
 Renderer::~Renderer() {
     for (auto& [k, t] : texCache_) SDL_DestroyTexture(t);
+    for (auto& [k, g] : glyphCache_)
+        if (g.texture) SDL_DestroyTexture(g.texture);
+    if (boldFace_ && boldFace_ != regularFace_) FT_Done_Face(boldFace_);
+    if (regularFace_) FT_Done_Face(regularFace_);
+    if (ftLibrary_) FT_Done_FreeType(ftLibrary_);
 }
 
-// getFont() removed — SDL2_ttf isn't bundled in this toolchain image.
-// text()/measureText() below use geometry-only placeholders instead.
+const Renderer::Glyph& Renderer::getGlyph(uint32_t codepoint, int size, bool bold) {
+    const uint64_t key = ((uint64_t)(size & 0xFFFF) << 33) |
+                         ((uint64_t)(bold ? 1 : 0) << 32) |
+                         (uint64_t)codepoint;
+    auto found = glyphCache_.find(key);
+    if (found != glyphCache_.end()) return found->second;
+
+    Glyph glyph;
+    FT_Face face = bold ? boldFace_ : regularFace_;
+    if (!face || FT_Set_Pixel_Sizes(face, 0, (FT_UInt)std::max(1, size)) != 0 ||
+        FT_Load_Char(face, codepoint, FT_LOAD_RENDER) != 0) {
+        return glyphCache_.emplace(key, glyph).first->second;
+    }
+
+    FT_GlyphSlot slot = face->glyph;
+    glyph.advance = (int)(slot->advance.x >> 6);
+    glyph.left = slot->bitmap_left;
+    glyph.top = slot->bitmap_top;
+    glyph.width = (int)slot->bitmap.width;
+    glyph.height = (int)slot->bitmap.rows;
+
+    if (glyph.width > 0 && glyph.height > 0) {
+        SDL_Surface* surface = SDL_CreateRGBSurfaceWithFormat(
+            0, glyph.width, glyph.height, 32, SDL_PIXELFORMAT_RGBA32);
+        if (surface) {
+            SDL_LockSurface(surface);
+            for (int y = 0; y < glyph.height; ++y) {
+                Uint32* row = (Uint32*)((Uint8*)surface->pixels + y * surface->pitch);
+                const unsigned char* src = slot->bitmap.buffer + y * slot->bitmap.pitch;
+                for (int x = 0; x < glyph.width; ++x) {
+                    Uint8 alpha = 0;
+                    if (slot->bitmap.pixel_mode == FT_PIXEL_MODE_GRAY) {
+                        alpha = src[x];
+                    } else if (slot->bitmap.pixel_mode == FT_PIXEL_MODE_MONO) {
+                        alpha = (src[x >> 3] & (0x80 >> (x & 7))) ? 255 : 0;
+                    }
+                    row[x] = SDL_MapRGBA(surface->format, 255, 255, 255, alpha);
+                }
+            }
+            SDL_UnlockSurface(surface);
+            glyph.texture = SDL_CreateTextureFromSurface(sdl_, surface);
+            SDL_FreeSurface(surface);
+            if (glyph.texture) SDL_SetTextureBlendMode(glyph.texture, SDL_BLENDMODE_BLEND);
+        }
+    }
+
+    return glyphCache_.emplace(key, glyph).first->second;
+}
 
 void Renderer::clear(Color bg) {
     SDL_SetRenderDrawColor(sdl_, bg.r, bg.g, bg.b, bg.a);
@@ -37,28 +124,21 @@ void Renderer::drawRect(int x, int y, int w, int h, Color c, int thick) {
 }
 
 void Renderer::fillRoundRect(int x, int y, int w, int h, int radius, Color c, float alpha) {
-    // Simple approximation: filled rect + four corner fills
     uint8_t a = (uint8_t)(c.a * alpha);
     SDL_SetRenderDrawBlendMode(sdl_, SDL_BLENDMODE_BLEND);
     SDL_SetRenderDrawColor(sdl_, c.r, c.g, c.b, a);
-    // Center rect (no corners)
     SDL_Rect center{x + radius, y, w - 2*radius, h};
     SDL_RenderFillRect(sdl_, &center);
     SDL_Rect left{x, y + radius, radius, h - 2*radius};
     SDL_RenderFillRect(sdl_, &left);
     SDL_Rect right{x + w - radius, y + radius, radius, h - 2*radius};
     SDL_RenderFillRect(sdl_, &right);
-    // Fill corners with circles (pixel-level, small radius)
     for (int dy = 0; dy < radius; ++dy) {
         for (int dx = 0; dx < radius; ++dx) {
             if (dx*dx + dy*dy <= radius*radius) {
-                // Top-left
                 SDL_RenderDrawPoint(sdl_, x + radius - 1 - dx, y + radius - 1 - dy);
-                // Top-right
                 SDL_RenderDrawPoint(sdl_, x + w - radius + dx, y + radius - 1 - dy);
-                // Bottom-left
                 SDL_RenderDrawPoint(sdl_, x + radius - 1 - dx, y + h - radius + dy);
-                // Bottom-right
                 SDL_RenderDrawPoint(sdl_, x + w - radius + dx, y + h - radius + dy);
             }
         }
@@ -71,8 +151,9 @@ void Renderer::drawLine(int x1, int y1, int x2, int y2, Color c) {
 }
 
 void Renderer::gradientH(int x, int y, int w, int h, Color left, Color right) {
+    if (w <= 0 || h <= 0) return;
     for (int i = 0; i < w; ++i) {
-        float t = (float)i / (float)(w - 1);
+        float t = (w == 1) ? 0.f : (float)i / (float)(w - 1);
         Color c {
             (uint8_t)(left.r + t*(right.r - left.r)),
             (uint8_t)(left.g + t*(right.g - left.g)),
@@ -84,30 +165,39 @@ void Renderer::gradientH(int x, int y, int w, int h, Color left, Color right) {
     }
 }
 
-// TEXT RENDERING IS TEMPORARILY DISABLED.
-// SDL2_ttf is not bundled in this toolchain's Docker image, and no
-// replacement (e.g. direct FreeType glyph rendering) has been written
-// and verified yet. The functions below do NOT draw any glyphs — they
-// keep the same signatures and return layout-safe estimated sizes so
-// every other screen's positioning math (centering, wrapping, button
-// sizing) still works correctly once real text rendering is added back.
-// Next step to restore real text: either locate SDL2_ttf under a
-// different name in the toolchain, or implement glyph rendering
-// directly against libfreetype.a (confirmed present in this toolchain).
-
 void Renderer::text(const std::string& str, int x, int y, Color c,
                     int size, bool bold, bool shadow) {
-    (void)str; (void)x; (void)y; (void)c; (void)size; (void)bold; (void)shadow;
-    // Intentionally draws nothing — see note above.
+    if (!regularFace_ || size <= 0) return;
+    int penX = x;
+    const int baseline = y + size;
+    for (uint32_t cp : decodeUtf8(str)) {
+        const Glyph& glyph = getGlyph(cp, size, bold);
+        if (glyph.texture) {
+            SDL_Rect dst{penX + glyph.left, baseline - glyph.top,
+                         glyph.width, glyph.height};
+            if (shadow) {
+                SDL_SetTextureColorMod(glyph.texture, 0, 0, 0);
+                SDL_SetTextureAlphaMod(glyph.texture, c.a);
+                SDL_Rect sh = dst;
+                sh.x += 2; sh.y += 2;
+                SDL_RenderCopy(sdl_, glyph.texture, nullptr, &sh);
+            }
+            SDL_SetTextureColorMod(glyph.texture, c.r, c.g, c.b);
+            SDL_SetTextureAlphaMod(glyph.texture, c.a);
+            SDL_RenderCopy(sdl_, glyph.texture, nullptr, &dst);
+        }
+        penX += glyph.advance;
+    }
 }
 
 SDL_Point Renderer::measureText(const std::string& str, int size, bool bold) {
-    // Rough proportional-font estimate: ~0.55 * size per character.
-    // Real metrics will differ once actual glyph rendering is in place.
-    int w = (int)(str.size() * size * 0.55f);
-    int h = (int)(size * 1.2f);
-    (void)bold;
-    return {w, h};
+    if (!regularFace_ || size <= 0) {
+        return {(int)(str.size() * size * 0.55f), (int)(size * 1.2f)};
+    }
+    int width = 0;
+    for (uint32_t cp : decodeUtf8(str))
+        width += getGlyph(cp, size, bold).advance;
+    return {width, size};
 }
 
 void Renderer::textCentered(const std::string& str, int rx, int ry, int rw, int rh,
@@ -119,13 +209,14 @@ void Renderer::textCentered(const std::string& str, int rx, int ry, int rw, int 
 }
 
 std::string Renderer::truncate(const std::string& str, int maxWidth, int size, bool bold) {
-    auto dim = measureText(str, size, bold);
-    if (dim.x <= maxWidth) return str;
+    if (measureText(str, size, bold).x <= maxWidth) return str;
     std::string s = str;
     while (!s.empty()) {
-        s.pop_back();
-        auto d2 = measureText(s + "…", size, bold);
-        if (d2.x <= maxWidth) return s + "…";
+        // Remove one complete UTF-8 codepoint.
+        size_t p = s.size() - 1;
+        while (p > 0 && ((unsigned char)s[p] & 0xC0) == 0x80) --p;
+        s.erase(p);
+        if (measureText(s + "…", size, bold).x <= maxWidth) return s + "…";
     }
     return "…";
 }
@@ -154,8 +245,7 @@ void Renderer::drawTexture(SDL_Texture* tex, int x, int y, int w, int h, float a
 
 void Renderer::drawTextureRounded(SDL_Texture* tex, int x, int y, int w, int h,
                                    int radius, float alpha) {
-    // Simple: just draw the texture, rounded corners are hard without stencils
-    // For PS4 SDL2 this is the pragmatic path
+    (void)radius;
     drawTexture(tex, x, y, w, h, alpha);
 }
 
