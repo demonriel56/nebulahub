@@ -141,6 +141,7 @@ void Database::load(const std::string& path) {
         std::ostringstream seedText;
         seedText << seed.rdbuf();
         parseJson(seedText.str());
+        manifestTimestamp_ = (uint64_t)time(nullptr);
         save(path);
         return;
     }
@@ -176,13 +177,15 @@ bool Database::isStale() const {
 }
 
 void Database::parseJson(const std::string& json) {
-    // Find "entries" array
-    auto pos = json.find("\"entries\":[");
-    if (pos == std::string::npos) return;
-    pos += 11;
+    // Accept compact or pretty-printed JSON (whitespace after colons).
+    size_t pos = jsonValueStart(json, "entries");
+    if (pos == std::string::npos || pos >= json.size() || json[pos] != '[') return;
+    ++pos;
     auto end = json.rfind(']');
-    if (end == std::string::npos) return;
+    if (end == std::string::npos || end < pos) return;
     std::string arr = json.substr(pos, end - pos);
+    uint64_t savedTimestamp = jsonUint(json, "timestamp");
+    if (savedTimestamp) manifestTimestamp_ = savedTimestamp;
     auto objs = splitObjects(arr);
     for (auto& obj : objs) {
         ContentEntry e;
