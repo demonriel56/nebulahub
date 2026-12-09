@@ -102,6 +102,8 @@ private:
     int   selIdx_ = 0;
     float scroll_ = 0.f;
     bool  kbActive_ = false;
+    int   kbRow_ = 0;
+    int   kbCol_ = 0;
 
     void doSearch(ScreenCtx& ctx);
     void drawResultCard(ScreenCtx& ctx, ContentEntry* e, int y, bool focused);
