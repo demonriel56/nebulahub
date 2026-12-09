@@ -136,7 +136,7 @@ void Database::load(const std::string& path) {
         // First launch: seed the writable database from the manifest bundled
         // inside the PKG so the library can be browsed without internet.
         mkdir(DATA_DIR, 0755);
-        std::ifstream seed("app0:/manifest/manifest.json");
+        std::ifstream seed("/app0/manifest/manifest.json");
         if (!seed) return;
         std::ostringstream seedText;
         seedText << seed.rdbuf();
