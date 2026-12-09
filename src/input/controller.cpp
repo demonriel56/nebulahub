@@ -13,7 +13,9 @@ Controller::~Controller() {
 
 void Controller::poll() {
     prev_ = cur_;
-    scePadReadState(padHandle_, &cur_);
+    if (padHandle_ < 0 || scePadReadState(padHandle_, &cur_) < 0) {
+        std::memset(&cur_, 0, sizeof(cur_));
+    }
 }
 
 bool Controller::pressed(uint32_t btn) const {
