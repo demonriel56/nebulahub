@@ -38,7 +38,7 @@
 #define COL_SUCCESS      0x2BFFB1FF
 
 // Fonts (embedded in PKG sce_sys)
-#define FONT_REGULAR     "eambedded://assets/fonts/NotoSans-Regular.ttf"
+#define FONT_REGULAR     "embedded://assets/fonts/NotoSans-Regular.ttf"
 #define FONT_BOLD        "embedded://assets/fonts/NotoSans-Bold.ttf"
 
 // Content types
