@@ -58,7 +58,7 @@ std::unique_ptr<Screen> ScreenManager::makeScreen(ScreenID id, void* param) {
 
 HomeScreen::HomeScreen() {
     tiles_ = {
-        { "AVATARS",    "1,000+ custom avatars",          ScreenID::AvatarLibrary, fromHex(0x7B2FFFFF) },
+        { "AVATAR PACKS", "4 bulk packs in the current catalog", ScreenID::AvatarLibrary, fromHex(0x7B2FFFFF) },
         { "THEMES",     "Static & animated themes",       ScreenID::ThemeLibrary,  fromHex(0xFF5DB1FF) },
         { "SEARCH",     "Find anything instantly",        ScreenID::Search,        fromHex(0x2BFFB1FF) },
         { "DOWNLOADS",  "Track downloads",                ScreenID::Downloads,     fromHex(0xFFAA00FF) },
@@ -116,7 +116,7 @@ void HomeScreen::render(ScreenCtx& ctx) {
 
     // Stats
     char stats[128];
-    snprintf(stats, sizeof(stats), "%zu AVATARS  •  %zu THEMES",
+    snprintf(stats, sizeof(stats), "%zu AVATAR PACKS  •  %zu THEMES",
              ctx.db.totalAvatars(), ctx.db.totalThemes());
     auto sdim = gfx.measureText(stats, 18);
     gfx.text(stats, SCREEN_W - sdim.x - 80, 80, fromHex(COL_SUBTEXT), 18);
