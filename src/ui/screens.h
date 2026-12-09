@@ -20,6 +20,7 @@ struct ScreenCtx {
     Fetcher&    net;
     Controller& ctrl;
     Installer&  installer;
+    ScreenManager* manager = nullptr;
 };
 
 class Screen {
