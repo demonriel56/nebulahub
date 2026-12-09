@@ -90,13 +90,12 @@ The CDN URL is already configured for this repository. Only change it if you hos
 
 
 
-**To host the manifest on GitHub Pages for free:**
+**To use a separate CDN:**
 
-1. Create a new repo called `nebulahub-cdn`
-2. Go to **Settings** → **Pages** → Source: main branch / root
-3. Upload `manifest/manifest.json` to that repo
-4. Your manifest URL will be: `https://YOUR_USERNAME.github.io/nebulahub-cdn/manifest.json`
-5. Regenerate the manifest with more entries:
+1. Create a public repo called `nebulahub-cdn` and enable GitHub Pages from its main branch/root.
+2. Upload `manifest.json` to the repository root.
+3. Set `MANIFEST_URL` and `CDN_BASE` in `src/nebula.h` to that Pages URL.
+4. Regenerate the manifest with additional valid entries:
    ```bash
    python3 scripts/gen_manifest.py --output manifest/manifest.json
    ```
