@@ -8,6 +8,17 @@
 #include <ft2build.h>
 #include FT_FREETYPE_H
 
+// The OpenOrbis SDK ships the FreeType public data types but omits ftinit.h
+// and some API declarations; these are the upstream FreeType 2 signatures.
+extern "C" {
+FT_Error FT_Init_FreeType(FT_Library* library);
+FT_Error FT_Done_FreeType(FT_Library library);
+FT_Error FT_New_Face(FT_Library library, const char* filepath,
+                      FT_Long faceIndex, FT_Face* face);
+FT_Error FT_Done_Face(FT_Face face);
+FT_Error FT_Load_Char(FT_Face face, FT_ULong charCode, FT_Int32 loadFlags);
+}
+
 struct Color { uint8_t r, g, b, a; };
 
 inline Color fromHex(uint32_t hex) {
