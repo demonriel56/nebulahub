@@ -565,6 +565,81 @@ PreviewScreen::PreviewScreen(ContentEntry* entry) : entry_(entry) {}
 void PreviewScreen::update(ScreenCtx& ctx) {
     pulse_ += 0.04f;
 
+    // Turn completed downloads into staged local files. GoldHEN's package
+    // installation remains a deliberate manual action; this app does not
+    // claim to invoke the system installer.
+    if (downloading_ && !downloadHandled_) {
+        const auto jobs = ctx.net.queueSnapshot();
+        auto findJob = [&](const std::string& id) -> const DownloadJob* {
+            for (const auto& job : jobs) if (job.id == id) return &job;
+            return nullptr;
+        };
+
+        if (entry_->type == ContentType::Avatar) {
+            const DownloadJob* job = findJob(entry_->id);
+            if (job && job->state == InstallState::Done) {
+                entry_->localPath = job->destPath;
+                bool callbackOk = false;
+                std::string stagedPath;
+                bool ok = ctx.installer.installAvatar(*entry_, [&](bool success, std::string path) {
+                    callbackOk = success;
+                    stagedPath = path;
+                });
+                if (ok && callbackOk) {
+                    ctx.db.setInstallState(entry_->id, InstallState::Done, stagedPath);
+                    statusMsg_ = entry_->fileFormat == "xavatar_fpkg"
+                        ? "PKG ready in /data/pkg. Install it with GoldHEN Package Installer."
+                        : "Avatar copied. Open Avatar Changer to apply it.";
+                    downloadHandled_ = true;
+                    downloading_ = false;
+                } else {
+                    ctx.db.setInstallState(entry_->id, InstallState::Error);
+                    statusMsg_ = stagedPath.empty() ? "Could not prepare avatar file." : stagedPath;
+                    downloadHandled_ = true;
+                    downloading_ = false;
+                }
+            } else if (job && job->state == InstallState::Error) {
+                ctx.db.setInstallState(entry_->id, InstallState::Error);
+                statusMsg_ = "Download failed: " + job->errorMsg;
+                downloading_ = false;
+            }
+        } else {
+            const DownloadJob* stub = findJob(entry_->id + "_stub");
+            const DownloadJob* payload = findJob(entry_->id + "_payload");
+            if ((stub && stub->state == InstallState::Error) ||
+                (payload && payload->state == InstallState::Error)) {
+                const std::string reason = (stub && stub->state == InstallState::Error)
+                    ? stub->errorMsg : payload->errorMsg;
+                ctx.db.setInstallState(entry_->id, InstallState::Error);
+                statusMsg_ = "Theme download failed: " + reason;
+                downloading_ = false;
+            } else if (stub && payload &&
+                       stub->state == InstallState::Done &&
+                       payload->state == InstallState::Done) {
+                entry_->localStubPath = stub->destPath;
+                entry_->localPayloadPath = payload->destPath;
+                bool callbackOk = false;
+                std::string stagedPaths;
+                bool ok = ctx.installer.installTheme(*entry_, [&](bool success, std::string paths) {
+                    callbackOk = success;
+                    stagedPaths = paths;
+                });
+                if (ok && callbackOk) {
+                    const size_t separator = stagedPaths.find('|');
+                    const std::string readyPath = separator == std::string::npos
+                        ? stagedPaths : stagedPaths.substr(0, separator);
+                    ctx.db.setInstallState(entry_->id, InstallState::Done, readyPath);
+                    statusMsg_ = "Theme files ready in /data/pkg. Install both with GoldHEN Package Installer.";
+                } else {
+                    ctx.db.setInstallState(entry_->id, InstallState::Error);
+                    statusMsg_ = stagedPaths.empty() ? "Could not prepare theme files." : stagedPaths;
+                }
+                downloadHandled_ = true;
+                downloading_ = false;
+            }
+        }
+    }
+
     if (ctx.ctrl.pressed(PAD_BUTTON_DPAD_RIGHT)) btnIdx_ = (btnIdx_ + 1) % 3;
     if (ctx.ctrl.pressed(PAD_BUTTON_DPAD_LEFT))  btnIdx_ = (btnIdx_ - 1 + 3) % 3;
 
@@ -585,12 +660,14 @@ void PreviewScreen::update(ScreenCtx& ctx) {
                 DownloadJob job;
                 job.id      = entry_->id;
                 job.url     = entry_->downloadUrl;
-                job.destPath= std::string(DOWNLOAD_DIR) + entry_->id + ".pkg";
+                const char* extension = entry_->fileFormat == "xavatar_fpkg" ? ".pkg" : ".xavatar";
+                job.destPath= std::string(DOWNLOAD_DIR) + entry_->id + extension;
                 job.totalBytes = entry_->fileSize;
                 job.state   = InstallState::Queued;
                 ctx.net.enqueue(job);
                 ctx.db.setInstallState(entry_->id, InstallState::Queued, job.destPath);
                 statusMsg_ = "Queued for download";
+                downloadHandled_ = false;
                 downloading_ = true;
             } else {
                 // Theme: enqueue both PKG parts
@@ -607,6 +684,7 @@ void PreviewScreen::update(ScreenCtx& ctx) {
                 ctx.net.enqueue(j2);
                 ctx.db.setInstallState(entry_->id, InstallState::Queued);
                 statusMsg_ = "Theme queued — both parts downloading";
+                downloadHandled_ = false;
                 downloading_ = true;
             }
         } else if (btnIdx_ == 1) {
@@ -710,7 +788,7 @@ void PreviewScreen::render(ScreenCtx& ctx) {
     }
 
     // Action buttons
-    static const char* btnLabels[] = { "DOWNLOAD & INSTALL", "★ FAVORITE", "BACK" };
+    static const char* btnLabels[] = { "DOWNLOAD / PREPARE", "★ FAVORITE", "BACK" };
     Color btnColors[] = {
         fromHex(COL_ACCENT),
         fromHex(0xFFDD00AA),
