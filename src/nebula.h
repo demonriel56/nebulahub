@@ -37,9 +37,7 @@
 #define COL_ERROR        0xFF3B3BFF
 #define COL_SUCCESS      0x2BFFB1FF
 
-// Fonts (embedded in PKG sce_sys)
-#define FONT_REGULAR     "embedded://assets/fonts/NotoSans-Regular.ttf"
-#define FONT_BOLD        "embedded://assets/fonts/NotoSans-Bold.ttf"
+// Text rendering uses the built-in 8x8 bitmap font in renderer.cpp.
 
 // Content types
 enum class ContentType { Avatar, Theme };
