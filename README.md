@@ -194,6 +194,6 @@ The app now includes a native PS4 HTTPS client for the remote manifest, previews
 
 - GitHub Actions has produced a 6.4 MB PKG and passed OpenOrbis package validation on the repair branch.
 - The app's bundled manifest path now uses the PS4 /app0/ mount, and the build creates a 512×512, 24-bit icon0.png.
-- Completed downloads are wired to stage avatar/theme files, with manual GoldHEN installation instructions. This path is not usable until networking works.
+- Native PS4 HTTPS support now fetches the remote manifest, previews and downloads; the network path compiles and packages successfully but still needs real-console runtime testing. Avatar/theme files are staged for manual installation through GoldHEN.
 - The current catalog snapshot has 4 avatar-pack records and 21 theme records; the larger item totals previously shown were misleading.
 - No successful launch or download has been tested on PS4 hardware. Do not treat the current artifact as a finished release.
