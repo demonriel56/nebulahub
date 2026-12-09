@@ -472,7 +472,7 @@ void SearchScreen::drawResultCard(ScreenCtx& ctx, ContentEntry* e, int y, bool f
         + (e->type == ContentType::Avatar ? "  AVATAR" : "  THEME");
     gfx.text(meta, 90, y+42, fromHex(COL_SUBTEXT), 17);
     if (e->installState == InstallState::Done)
-        gfx.text("✓ installed", SCREEN_W - 200, y+32, fromHex(COL_SUCCESS), 18);
+        gfx.text("✓ ready", SCREEN_W - 200, y+32, fromHex(COL_SUCCESS), 18);
     if (e->favorite)
         gfx.text("★", SCREEN_W - 100, y+32, fromHex(0xFFDD00FF), 24);
 }
