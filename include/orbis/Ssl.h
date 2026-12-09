@@ -1,4 +1,11 @@
 #pragma once
-// Forward to the matching OpenOrbis SDK header. The former local copy was
-// incomplete and shadowed the SDK's type definitions.
-#include_next <orbis/Ssl.h>
+#include <stddef.h>
+#include <stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+int32_t sceSslInit(size_t poolSize);
+void sceSslTerm(void);
+#ifdef __cplusplus
+}
+#endif
