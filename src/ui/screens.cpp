@@ -386,21 +386,78 @@ void SearchScreen::doSearch(ScreenCtx& ctx) {
 }
 
 void SearchScreen::update(ScreenCtx& ctx) {
-    if (ctx.ctrl.pressed(PAD_BUTTON_DPAD_DOWN) && selIdx_ < (int)results_.size()-1) selIdx_++;
-    if (ctx.ctrl.pressed(PAD_BUTTON_DPAD_UP)   && selIdx_ > 0) selIdx_--;
-    if (ctx.ctrl.pressed(PAD_BUTTON_L1)) {
-        filterMode_ = (filterMode_ + 3) % 4;
-        doSearch(ctx);
+    static const std::vector<std::vector<std::string>> keys = {
+        {"Q","W","E","R","T","Y","U","I","O","P"},
+        {"A","S","D","F","G","H","J","K","L"},
+        {"Z","X","C","V","B","N","M","DEL"},
+        {"SPACE","CLEAR","SEARCH","DONE"}
+    };
+
+    if (ctx.ctrl.pressed(PAD_BUTTON_CIRCLE)) {
+        if (kbActive_) kbActive_ = false;
+        else if (ctx.manager) ctx.manager->pop();
+        return;
     }
-    if (ctx.ctrl.pressed(PAD_BUTTON_R1)) {
-        filterMode_ = (filterMode_ + 1) % 4;
-        doSearch(ctx);
+
+    if (!kbActive_) {
+        if (ctx.ctrl.pressed(PAD_BUTTON_SQUARE)) {
+            kbActive_ = true;
+            kbRow_ = 0;
+            kbCol_ = 0;
+            return;
+        }
+        if (ctx.ctrl.pressed(PAD_BUTTON_DPAD_DOWN) && selIdx_ < (int)results_.size()-1) selIdx_++;
+        if (ctx.ctrl.pressed(PAD_BUTTON_DPAD_UP) && selIdx_ > 0) selIdx_--;
+        if (ctx.ctrl.pressed(PAD_BUTTON_L1)) {
+            filterMode_ = (filterMode_ + 3) % 4;
+            doSearch(ctx);
+        }
+        if (ctx.ctrl.pressed(PAD_BUTTON_R1)) {
+            filterMode_ = (filterMode_ + 1) % 4;
+            doSearch(ctx);
+        }
+        if (ctx.ctrl.pressed(PAD_BUTTON_CROSS) && !results_.empty() &&
+            selIdx_ < (int)results_.size() && ctx.manager)
+            ctx.manager->push(ScreenID::ItemPreview, results_[selIdx_]);
+        return;
     }
-    if (ctx.ctrl.pressed(PAD_BUTTON_CROSS) && !results_.empty() &&
-        selIdx_ < (int)results_.size() && ctx.manager)
-        ctx.manager->push(ScreenID::ItemPreview, results_[selIdx_]);
-    if (ctx.ctrl.pressed(PAD_BUTTON_CIRCLE) && ctx.manager)
-        ctx.manager->pop();
+
+    if (ctx.ctrl.pressed(PAD_BUTTON_DPAD_UP)) {
+        kbRow_ = std::max(0, kbRow_ - 1);
+        kbCol_ = std::min(kbCol_, (int)keys[kbRow_].size() - 1);
+    }
+    if (ctx.ctrl.pressed(PAD_BUTTON_DPAD_DOWN)) {
+        kbRow_ = std::min((int)keys.size() - 1, kbRow_ + 1);
+        kbCol_ = std::min(kbCol_, (int)keys[kbRow_].size() - 1);
+    }
+    if (ctx.ctrl.pressed(PAD_BUTTON_DPAD_LEFT))
+        kbCol_ = std::max(0, kbCol_ - 1);
+    if (ctx.ctrl.pressed(PAD_BUTTON_DPAD_RIGHT))
+        kbCol_ = std::min((int)keys[kbRow_].size() - 1, kbCol_ + 1);
+
+    if (ctx.ctrl.pressed(PAD_BUTTON_CROSS)) {
+        const std::string& key = keys[kbRow_][kbCol_];
+        if (key == "SEARCH" || key == "DONE") {
+            doSearch(ctx);
+            kbActive_ = false;
+        } else if (key == "CLEAR") {
+            query_.clear();
+            results_.clear();
+        } else if (key == "DEL") {
+            if (!query_.empty()) {
+                size_t p = query_.size() - 1;
+                while (p > 0 && ((unsigned char)query_[p] & 0xC0) == 0x80) --p;
+                query_.erase(p);
+                doSearch(ctx);
+            }
+        } else if (key == "SPACE") {
+            if (query_.size() < 64) query_ += ' ';
+            doSearch(ctx);
+        } else if (query_.size() < 64) {
+            query_ += key;
+            doSearch(ctx);
+        }
+    }
 }
 
 void SearchScreen::drawResultCard(ScreenCtx& ctx, ContentEntry* e, int y, bool focused) {
@@ -449,34 +506,54 @@ void SearchScreen::render(ScreenCtx& ctx) {
     int ry = 230;
     gfx.text("Results:", 60, ry, fromHex(COL_SUBTEXT), 18);
     if (query_.empty()) {
-        gfx.textCentered("Press □ / use keyboard to search",
-                         0, 300, SCREEN_W, 400, fromHex(COL_SUBTEXT), 24);
-        return;
-    }
-    if (results_.empty()) {
+        gfx.textCentered("Press □ to open the on-screen keyboard",
+                         0, 280, SCREEN_W, 240, fromHex(COL_SUBTEXT), 24);
+    } else if (results_.empty()) {
         gfx.textCentered("No results for \"" + query_ + "\"",
-                         0, 300, SCREEN_W, 400, fromHex(COL_SUBTEXT), 24);
-        return;
+                         0, 280, SCREEN_W, 240, fromHex(COL_SUBTEXT), 24);
+    } else {
+        char rcnt[64];
+        snprintf(rcnt, sizeof(rcnt), "%zu results", results_.size());
+        gfx.text(rcnt, 60 + gfx.measureText("Results: ", 18).x, ry,
+                 fromHex(COL_ACCENT2), 18);
+
+        int cardY = 260;
+        int cardH = 100;
+        int visible = (SCREEN_H - cardY - 60) / cardH;
+        int start = std::max(0, selIdx_ - visible/2);
+        for (int i = start; i < std::min((int)results_.size(), start + visible + 1); ++i)
+            drawResultCard(ctx, results_[i], cardY + (i - start) * cardH, i == selIdx_);
     }
 
-    char rcnt[64];
-    snprintf(rcnt, sizeof(rcnt), "%zu results", results_.size());
-    gfx.text(rcnt, 60 + gfx.measureText("Results: ", 18).x, ry,
-             fromHex(COL_ACCENT2), 18);
-
-    int cardY = 260;
-    int cardH = 100;
-    int visible = (SCREEN_H - cardY - 60) / cardH;
-    int start = std::max(0, selIdx_ - visible/2);
-    for (int i = start; i < std::min((int)results_.size(), start + visible + 1); ++i) {
-        drawResultCard(ctx, results_[i], cardY + (i - start) * cardH, i == selIdx_);
+    if (kbActive_) {
+        static const std::vector<std::vector<std::string>> keys = {
+            {"Q","W","E","R","T","Y","U","I","O","P"},
+            {"A","S","D","F","G","H","J","K","L"},
+            {"Z","X","C","V","B","N","M","DEL"},
+            {"SPACE","CLEAR","SEARCH","DONE"}
+        };
+        const int panelY = 570;
+        gfx.fillRoundRect(40, panelY, SCREEN_W - 80, 480, 18, fromHex(0x101020F5));
+        for (size_t row = 0; row < keys.size(); ++row) {
+            int cellW = (SCREEN_W - 120) / (int)keys[row].size();
+            int y = panelY + 24 + (int)row * 106;
+            for (size_t col = 0; col < keys[row].size(); ++col) {
+                int x = 60 + (int)col * cellW;
+                bool selected = ((int)row == kbRow_ && (int)col == kbCol_);
+                Color bg = selected ? fromHex(COL_ACCENT) : fromHex(COL_PANEL_ALT);
+                gfx.fillRoundRect(x, y, cellW - 10, 82, 10, bg);
+                gfx.textCentered(keys[row][col], x, y, cellW - 10, 82,
+                                 fromHex(COL_TEXT), 22, true);
+            }
+        }
+        gfx.text("✕ Select    ○ Close keyboard", 60, panelY + 438,
+                 fromHex(COL_SUBTEXT), 18);
+    } else {
+        int hy = SCREEN_H - 56;
+        gfx.fillRect(0, hy, SCREEN_W, 56, fromHex(0x0A0A14E0), 0.9f);
+        gfx.text("□ Search keyboard    L1/R1 Filter    ✕ Select    ○ Back",
+                 60, hy + 16, fromHex(COL_SUBTEXT), 20);
     }
-
-    // Bottom hint
-    int hy = SCREEN_H - 56;
-    gfx.fillRect(0, hy, SCREEN_W, 56, fromHex(0x0A0A14E0), 0.9f);
-    gfx.text("L1/R1  Filter    ✕  Select    ○  Back",
-             60, hy + 16, fromHex(COL_SUBTEXT), 20);
 }
 
 // ─────────────────────────────────────────────
