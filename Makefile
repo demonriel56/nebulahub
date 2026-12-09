@@ -60,6 +60,10 @@ LIBS := \
     -lSceUserService \
     -lSceSystemService \
     -lSceVideoOut \
+    -lSceNet \
+    -lSceSsl \
+    -lSceHttp \
+    -lSceSysmodule \
     -lpthread \
     -lkernel \
     -lc \
