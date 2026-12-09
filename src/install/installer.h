@@ -19,8 +19,8 @@ public:
     bool installAvatar(const ContentEntry& entry,
                        std::function<void(bool,std::string)> cb);
 
-    // Theme: install both PKG parts via PS4 PKG install API
-    // Returns immediately — install happens in background via sceSystemService
+    // Theme: stage both PKG parts in /data/pkg/ for manual installation
+    // with GoldHEN's Package Installer.
     bool installTheme(const ContentEntry& entry,
                       std::function<void(bool,std::string)> cb);
 
@@ -34,6 +34,6 @@ private:
     OrbisUserServiceUserId userId_;
 
     bool copyFile(const std::string& src, const std::string& dst);
-    bool launchPkgInstall(const std::string& pkgPath);
+    bool stagePkgForManualInstall(const std::string& src, const std::string& dst);
     void ensureDir(const std::string& path);
 };
