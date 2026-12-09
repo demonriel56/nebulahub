@@ -1,12 +1,18 @@
-# ─────────────────────────────────────────────────────────────
-#  NEBULA HUB — Makefile
-#  Uses '>' instead of TAB for recipe lines (.RECIPEPREFIX below) —
-#  tabs get silently mangled by mobile clipboards/keyboards, '>' never does.
-# ─────────────────────────────────────────────────────────────
+# NEBULA HUB — PS4 build and package
 .RECIPEPREFIX := >
 
 TARGET      := x86_64-pc-freebsd12-elf
 OO          := $(OO_PS4_TOOLCHAIN)
+BINDIR      := $(OO)/bin/linux
+CREATE_FSELF ?= $(BINDIR)/create-fself
+CREATE_GP4   ?= $(BINDIR)/create-gp4
+PKGTOOL      := $(BINDIR)/PkgTool.Core
+
+TITLE       := NEBULA HUB
+VERSION     := 01.00
+TITLE_ID    := NEBU00001
+CONTENT_ID  := IV0000-NEBU00001_00-NEBULAHUB0000001
+
 STUBS       := stubs
 
 CXX         := clang++
@@ -71,10 +77,10 @@ SRCS := \
 
 OBJS := $(SRCS:.cpp=.o)
 
-.PHONY: all clean stubs
+.PHONY: all clean stubs pkg validate
+.DELETE_ON_ERROR:
 
-all: eboot.bin
->@echo "eboot.bin built — GP4/PKG step handled separately until the real tool syntax is confirmed."
+all: pkg
 
 stubs:
 >mkdir -p $(STUBS)
@@ -93,11 +99,31 @@ eboot.elf: stubs $(OBJS)
 >$(LD) $(LDFLAGS) $(OBJS) $(LIBS) -o $@
 
 eboot.bin: eboot.elf
->$(OO)/bin/linux/create-eboot \
->    -in eboot.elf \
->    -out eboot.bin \
->    -paid 0x3800000000000011 \
->    -ptype fake
+>$(CREATE_FSELF) -in=eboot.elf -out=eboot.oelf --eboot eboot.bin --paid 0x3800000000000011
+
+sce_sys/param.sfo:
+>mkdir -p sce_sys
+>$(PKGTOOL) sfo_new $@
+>$(PKGTOOL) sfo_setentry $@ APP_TYPE --type Integer --maxsize 4 --value 1
+>$(PKGTOOL) sfo_setentry $@ APP_VER --type Utf8 --maxsize 8 --value '$(VERSION)'
+>$(PKGTOOL) sfo_setentry $@ ATTRIBUTE --type Integer --maxsize 4 --value 0
+>$(PKGTOOL) sfo_setentry $@ CATEGORY --type Utf8 --maxsize 4 --value gd
+>$(PKGTOOL) sfo_setentry $@ CONTENT_ID --type Utf8 --maxsize 48 --value '$(CONTENT_ID)'
+>$(PKGTOOL) sfo_setentry $@ DOWNLOAD_DATA_SIZE --type Integer --maxsize 4 --value 0
+>$(PKGTOOL) sfo_setentry $@ SYSTEM_VER --type Integer --maxsize 4 --value 0
+>$(PKGTOOL) sfo_setentry $@ TITLE --type Utf8 --maxsize 128 --value '$(TITLE)'
+>$(PKGTOOL) sfo_setentry $@ TITLE_ID --type Utf8 --maxsize 12 --value '$(TITLE_ID)'
+>$(PKGTOOL) sfo_setentry $@ VERSION --type Utf8 --maxsize 8 --value '$(VERSION)'
+
+pkg.gp4: eboot.bin sce_sys/param.sfo sce_sys/icon0.png
+>$(CREATE_GP4) -out=$@ -content-id=$(CONTENT_ID) --files "eboot.bin sce_sys/param.sfo sce_sys/icon0.png"
+
+pkg: pkg.gp4
+>$(PKGTOOL) pkg_build $< .
+
+validate: pkg
+>$(PKGTOOL) pkg_validate --verbose $(CONTENT_ID).pkg
+>$(PKGTOOL) pkg_listentries $(CONTENT_ID).pkg
 
 clean:
->rm -rf $(OBJS) eboot.elf eboot.bin project.gp4 $(STUBS)
+>rm -rf $(OBJS) eboot.elf eboot.bin eboot.oelf pkg.gp4 $(CONTENT_ID).pkg $(STUBS) sce_sys/param.sfo
