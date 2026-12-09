@@ -207,6 +207,11 @@ void Database::parseJson(const std::string& json) {
         e.fileFormat    = jsonString(obj, "file_format");
         e.source        = jsonString(obj, "source");
         e.installMethod = jsonString(obj, "install_method");
+        uint64_t state = jsonUint(obj, "install_state");
+        if (state <= (uint64_t)InstallState::Error)
+            e.installState = (InstallState)state;
+        e.favorite      = jsonBool(obj, "favorite");
+        e.localPath     = jsonString(obj, "local_path");
         e.tags          = jsonStringArray(obj, "tags");
         entries_[e.id]  = e;
     }
