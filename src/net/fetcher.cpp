@@ -75,25 +75,36 @@ void Fetcher::workerLoop() {
     mkdir(THUMB_DIR,    0755);
 
     while (running_) {
-        DownloadJob* active = nullptr;
+        DownloadJob activeJob;
+        bool foundJob = false;
         {
             std::lock_guard<std::mutex> lk(qMu_);
-            for (auto& j : queue_) {
-                if (j.state == InstallState::Queued && !j.paused) {
-                    active = &j;
-                    j.state = InstallState::Downloading;
+            for (auto& job : queue_) {
+                if (job.state == InstallState::Queued && !job.paused) {
+                    job.state = InstallState::Downloading;
+                    activeJob = job;
+                    foundJob = true;
                     break;
                 }
             }
         }
 
-        if (!active) { sceKernelUsleep(100000); continue; }
+        if (!foundJob) { sceKernelUsleep(100000); continue; }
 
-        bool ok = httpDownload(*active);
+        // Work on a private copy: cancel() may erase queue_ entries while
+        // the network operation is in progress.
+        bool ok = httpDownload(activeJob);
 
         std::lock_guard<std::mutex> lk(qMu_);
-        active->state = ok ? InstallState::Done : InstallState::Error;
-        if (!ok) active->speedBps = 0;
+        for (auto& job : queue_) {
+            if (job.id == activeJob.id && job.url == activeJob.url) {
+                job.state = ok ? InstallState::Done : InstallState::Error;
+                job.bytesDown = activeJob.bytesDown;
+                job.speedBps = ok ? activeJob.speedBps : 0.f;
+                job.errorMsg = activeJob.errorMsg;
+                break;
+            }
+        }
     }
 }
 
