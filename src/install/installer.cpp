@@ -34,8 +34,11 @@ bool Installer::copyFile(const std::string& src, const std::string& dst) {
     while ((n = fread(buf, 1, sizeof(buf), fin)) > 0) {
         if (fwrite(buf, 1, n, fout) != n) { ok = false; break; }
     }
-    fclose(fin);
-    fclose(fout);
+    if (ferror(fin)) ok = false;
+    if (fflush(fout) != 0) ok = false;
+    if (fclose(fin) != 0) ok = false;
+    if (fclose(fout) != 0) ok = false;
+    if (!ok) unlink(dst.c_str());
     return ok;
 }
 
@@ -97,7 +100,18 @@ bool Installer::installTheme(const ContentEntry& entry,
 
     if (!copyFile(entry.localStubPath, stub) ||
         !copyFile(entry.localPayloadPath, payload)) {
+        unlink(stub.c_str());
+        unlink(payload.c_str());
         cb(false, "Copy to pkg dir failed");
+        return false;
+    }
+
+    struct stat stubStat{}, payloadStat{};
+    if (stat(stub.c_str(), &stubStat) != 0 || stubStat.st_size <= 0 ||
+        stat(payload.c_str(), &payloadStat) != 0 || payloadStat.st_size <= 0) {
+        unlink(stub.c_str());
+        unlink(payload.c_str());
+        cb(false, "Staged theme files are missing or empty");
         return false;
     }
 
