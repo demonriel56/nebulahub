@@ -5,7 +5,7 @@ Audit date: 2026-12-09.
 
 ## Current result
 
-<badge>Build verified</badge>
+**Build verified**
 
 GitHub Actions run [48393681411](https://github.com/demonriel56/nebulahub/actions/runs/48393681411) completed successfully on commit `7c5bdbd74daf979af1e7c3efb812b7c6f1fa16a2`.
 
