@@ -100,7 +100,10 @@ private:
 
     // PS4 native HTTP helpers
     int netHandle_ = -1;
+    int sslCtx_     = -1;
     int httpCtx_   = -1;
+    bool netInitialized_ = false;
+    std::mutex httpMu_;
     void initNet();
     void freeNet();
 };
