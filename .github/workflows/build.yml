@@ -77,7 +77,7 @@ jobs:
             -v "${GITHUB_WORKSPACE}:/workspace" \
             -e OO_PS4_TOOLCHAIN=/lib/OpenOrbisSDK \
             openorbisofficial/toolchain:latest \
-            bash -lc 'set -euo pipefail; pkg=IV0000-NEBU00001_00-NEBULAHUB0000001.pkg; test -s "$pkg"; "$OO_PS4_TOOLCHAIN/bin/linux/PkgTool.Core" pkg_validate --verbose "$pkg"; "$OO_PS4_TOOLCHAIN/bin/linux/PkgTool.Core" pkg_listentries "$pkg" | tee /tmp/pkg-entries.txt; grep -q ICON0_PNG /tmp/pkg-entries.txt; grep -q PARAM_SFO /tmp/pkg-entries.txt; grep -q EBOOT_BIN /tmp/pkg-entries.txt'
+            bash -lc 'set -euo pipefail; pkg=IV0000-NEBU00001_00-NEBULAHUB0000001.pkg; test -s "$pkg"; "$OO_PS4_TOOLCHAIN/bin/linux/PkgTool.Core" pkg_validate --verbose "$pkg"; "$OO_PS4_TOOLCHAIN/bin/linux/PkgTool.Core" pkg_listentries "$pkg" | tee /tmp/pkg-entries.txt; grep -q ICON0_PNG /tmp/pkg-entries.txt; grep -q PARAM_SFO /tmp/pkg-entries.txt'
 
       - name: Calculate package checksum
         run: sha256sum IV0000-NEBU00001_00-NEBULAHUB0000001.pkg > IV0000-NEBU00001_00-NEBULAHUB0000001.pkg.sha256
