@@ -12,8 +12,10 @@
 #define SCREEN_H         1080
 
 // Remote manifest — hosted on GitHub Pages (update this URL after deploy)
-#define MANIFEST_URL     "https://YamatoXSF.github.io/nebulahub-cdn/manifest.json"
-#define CDN_BASE         "https://YamatoXSF.github.io/nebulahub-cdn"
+
+#define MANIFEST_URL "https://demonriel56.github.io/nebulahub-cdn/manifest.json"
+#define CDN_BASE "https://demonriel56.github.io/nebulahub-cdn"
+
 
 // Local paths (all writable on GoldHEN)
 #define DATA_DIR         "/data/NEBULAHUB/"
