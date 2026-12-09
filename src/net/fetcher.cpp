@@ -39,6 +39,17 @@ Fetcher::Fetcher() {
 Fetcher::~Fetcher() {
     running_ = false;
     if (worker_.joinable()) worker_.join();
+
+    // Async requests use this Fetcher and may post callbacks that reference
+    // the database. Join them before the Fetcher (and then Database) dies.
+    std::vector<std::thread> threads;
+    {
+        std::lock_guard<std::mutex> lk(asyncMu_);
+        threads.swap(asyncThreads_);
+    }
+    for (auto& thread : threads)
+        if (thread.joinable()) thread.join();
+
     freeNet();
 }
 
@@ -115,34 +126,55 @@ void Fetcher::workerLoop() {
 void Fetcher::setManifestUrl(const std::string& url) { manifestUrl_ = url; }
 
 void Fetcher::fetchManifestAsync(std::function<void(bool)> cb) {
-    std::thread([this, cb]{
+    std::lock_guard<std::mutex> lk(asyncMu_);
+    asyncThreads_.emplace_back([this, cb]{
         std::string body;
         bool ok = httpGet(manifestUrl_, body);
-        if (ok) manifestCache_ = body;
-        cb(ok);
-    }).detach();
+        if (ok) {
+            std::lock_guard<std::mutex> cacheLock(manifestMu_);
+            manifestCache_ = body;
+        }
+        std::lock_guard<std::mutex> callbackLock(callbackMu_);
+        callbacks_.push_back([cb, ok]{ cb(ok); });
+    });
 }
 
-std::string Fetcher::getManifest() const { return manifestCache_; }
+std::string Fetcher::getManifest() const {
+    std::lock_guard<std::mutex> lk(manifestMu_);
+    return manifestCache_;
+}
+
+void Fetcher::pumpCallbacks() {
+    std::vector<std::function<void()>> pending;
+    {
+        std::lock_guard<std::mutex> lk(callbackMu_);
+        pending.swap(callbacks_);
+    }
+    for (auto& callback : pending) if (callback) callback();
+}
 
 void Fetcher::fetchThumbAsync(const std::string& url,
                               const std::string& cacheKey,
                               std::function<void(std::string)> onPathReady) {
     std::string cachePath = std::string(THUMB_DIR) + cacheKey + ".jpg";
-    // Check disk cache first
+    // Check disk cache first. This path is called from the UI thread.
     struct stat st{};
     if (stat(cachePath.c_str(), &st) == 0 && st.st_size > 0) {
         onPathReady(cachePath);
         return;
     }
-    std::thread([this, url, cachePath, onPathReady]{
+    std::lock_guard<std::mutex> lk(asyncMu_);
+    asyncThreads_.emplace_back([this, url, cachePath, onPathReady]{
         std::string body;
         if (!httpGet(url, body)) return;
         std::ofstream f(cachePath, std::ios::binary);
         if (!f) return;
         f.write(body.data(), body.size());
-        onPathReady(cachePath);
-    }).detach();
+        f.close();
+        if (!f) return;
+        std::lock_guard<std::mutex> callbackLock(callbackMu_);
+        callbacks_.push_back([onPathReady, cachePath]{ onPathReady(cachePath); });
+    });
 }
 
 void Fetcher::enqueue(DownloadJob job) {
