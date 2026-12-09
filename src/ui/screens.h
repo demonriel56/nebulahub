@@ -119,7 +119,7 @@ public:
 private:
     ContentEntry*  entry_;
     SDL_Texture*   preview_   = nullptr;
-    bool           thumbLoaded_ = false;
+    bool           thumbRequested_ = false;
     int            btnIdx_    = 0;  // 0=download/install  1=favorite  2=back
     float          pulse_     = 0.f;
     std::string    statusMsg_;
