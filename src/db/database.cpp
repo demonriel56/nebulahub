@@ -168,6 +168,7 @@ void Database::importManifest(const std::string& jsonText) {
             e.installState  = existing[id].installState;
             e.favorite      = existing[id].favorite;
             e.localPath     = existing[id].localPath;
+            e.previewPath   = existing[id].previewPath;
         }
     }
     manifestTimestamp_ = (uint64_t)time(nullptr);
