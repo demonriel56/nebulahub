@@ -137,6 +137,10 @@ void Database::load(const std::string& path) {
         // inside the PKG so the library can be browsed without internet.
         mkdir(DATA_DIR, 0755);
         std::ifstream seed("/app0/manifest/manifest.json");
+        if (!seed) {
+            seed.clear();
+            seed.open("app0:/manifest/manifest.json");
+        }
         if (!seed) return;
         std::ostringstream seedText;
         seedText << seed.rdbuf();
