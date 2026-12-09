@@ -115,14 +115,14 @@ The CDN URL is already configured for this repository. Only change it if you hos
 | L1 / R1 | Filter tabs (in search) |
 | OPTIONS | Back / quit |
 
-**Avatar workflow (once networking is implemented):**
+**Avatar workflow:**
 1. Avatars → choose a pack or avatar → preview.
 2. The app can stage a bulk avatar PKG in `/data/pkg/` or copy an individual `.xavatar` to `/data/AVATARS/`.
 3. Bulk PKGs must be installed manually through GoldHEN Package Installer; individual avatars are applied with a compatible Avatar Changer.
 
-**Current limitation:** downloads cannot run yet because the HTTP client is stubbed.
+**Network status:** HTTPS manifest and file downloads are implemented in the current branch. They still require testing on a real PS4.
 
-**Theme workflow (once networking is implemented):**
+**Theme workflow:**
 1. Themes → choose a theme → preview.
 2. The two split PKG parts are staged in `/data/pkg/`.
 3. Install both parts manually with GoldHEN Package Installer, then choose the theme in **Settings → Themes**.
@@ -172,7 +172,7 @@ nebulahub/
 | Build fails: `PkgTool.Core not found` | Check the OpenOrbis toolchain Docker image used by the Actions workflow |
 | PKG installs but app crashes on launch | Missing SDL2 stubs in toolchain — ensure OpenOrbis release has SDL2_stub |
 | App shows an empty catalog | Confirm the bundled manifest is present in the PKG and the app can read `/app0/manifest/manifest.json` |
-| Download fails on PS4 | Network support is not implemented in this build yet; this is a known blocker |
+| Download fails on PS4 | Check the PS4 internet connection and retry; the network client has not yet been hardware-tested |
 | Avatar doesn't appear in Avatar Changer | Avatar Changer (LAPY20015) must be installed separately |
 | Theme doesn't appear in Settings | PKG install may still be running — wait 60s and check |
 
@@ -187,7 +187,7 @@ python3 scripts/gen_manifest.py --output manifest/manifest.json
 ```
 
 Upload the new manifest to your `nebulahub-cdn` repo — no PKG rebuild needed.
-The app currently cannot fetch the remote manifest because its HTTP client is stubbed. A successful PKG build is not yet a hardware-tested release.
+The app now includes a native PS4 HTTPS client for the remote manifest, previews and downloads. A successful PKG build is not proof of successful runtime networking; test it on PS4 hardware.
 
 
 ## Current development status
