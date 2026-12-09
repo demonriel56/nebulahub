@@ -9,28 +9,62 @@
 #include <cctype>
 #include <cstring>
 #include <ctime>
+#include <sys/stat.h>
 #include <orbis/libkernel.h>
 
 // ─────────────────────────────────────────────
 //  Minimal JSON value extraction helpers
 // ─────────────────────────────────────────────
 
+static size_t jsonValueStart(const std::string& src, const std::string& key) {
+    const std::string quoted = "\"" + key + "\"";
+    size_t pos = src.find(quoted);
+    if (pos == std::string::npos) return std::string::npos;
+    pos = src.find(':', pos + quoted.size());
+    if (pos == std::string::npos) return std::string::npos;
+    ++pos;
+    while (pos < src.size() && std::isspace((unsigned char)src[pos])) ++pos;
+    return pos;
+}
+
+static bool readJsonQuoted(const std::string& src, size_t& pos, std::string& out) {
+    if (pos >= src.size() || src[pos] != '"') return false;
+    ++pos;
+    out.clear();
+    while (pos < src.size()) {
+        char ch = src[pos++];
+        if (ch == '"') return true;
+        if (ch == '\\') {
+            if (pos >= src.size()) return false;
+            char esc = src[pos++];
+            switch (esc) {
+                case '"': out += '"'; break;
+                case '\\': out += '\\'; break;
+                case '/': out += '/'; break;
+                case 'b': out += '\\b'; break;
+                case 'f': out += '\\f'; break;
+                case 'n': out += '\\n'; break;
+                case 'r': out += '\\r'; break;
+                case 't': out += '\\t'; break;
+                default: out += esc; break;
+            }
+        } else {
+            out += ch;
+        }
+    }
+    return false;
+}
+
 static std::string jsonString(const std::string& src, const std::string& key) {
-    std::string k = "\"" + key + "\":\"";
-    auto pos = src.find(k);
-    if (pos == std::string::npos) return "";
-    pos += k.size();
-    auto end = src.find('"', pos);
-    if (end == std::string::npos) return "";
-    return src.substr(pos, end - pos);
+    size_t pos = jsonValueStart(src, key);
+    std::string value;
+    if (pos == std::string::npos || !readJsonQuoted(src, pos, value)) return "";
+    return value;
 }
 
 static uint64_t jsonUint(const std::string& src, const std::string& key) {
-    std::string k = "\"" + key + "\":";
-    auto pos = src.find(k);
+    size_t pos = jsonValueStart(src, key);
     if (pos == std::string::npos) return 0;
-    pos += k.size();
-    while (pos < src.size() && src[pos] == ' ') ++pos;
     uint64_t v = 0;
     while (pos < src.size() && std::isdigit((unsigned char)src[pos]))
         v = v * 10 + (src[pos++] - '0');
@@ -38,30 +72,26 @@ static uint64_t jsonUint(const std::string& src, const std::string& key) {
 }
 
 static bool jsonBool(const std::string& src, const std::string& key) {
-    std::string k = "\"" + key + "\":";
-    auto pos = src.find(k);
+    size_t pos = jsonValueStart(src, key);
     if (pos == std::string::npos) return false;
-    pos += k.size();
-    while (pos < src.size() && src[pos] == ' ') ++pos;
-    return src.substr(pos, 4) == "true";
+    return src.compare(pos, 4, "true") == 0;
 }
 
 static std::vector<std::string> jsonStringArray(const std::string& src, const std::string& key) {
     std::vector<std::string> out;
-    std::string k = "\"" + key + "\":[";
-    auto pos = src.find(k);
-    if (pos == std::string::npos) return out;
-    pos += k.size();
-    auto end = src.find(']', pos);
-    if (end == std::string::npos) return out;
-    std::string arr = src.substr(pos, end - pos);
-    size_t p = 0;
-    while ((p = arr.find('"', p)) != std::string::npos) {
-        ++p;
-        auto q = arr.find('"', p);
-        if (q == std::string::npos) break;
-        out.push_back(arr.substr(p, q - p));
-        p = q + 1;
+    size_t pos = jsonValueStart(src, key);
+    if (pos == std::string::npos || pos >= src.size() || src[pos] != '[') return out;
+    ++pos;
+    while (pos < src.size()) {
+        while (pos < src.size() && std::isspace((unsigned char)src[pos])) ++pos;
+        if (pos >= src.size() || src[pos] == ']') break;
+        std::string value;
+        if (!readJsonQuoted(src, pos, value)) break;
+        out.push_back(value);
+        while (pos < src.size() && std::isspace((unsigned char)src[pos])) ++pos;
+        if (pos < src.size() && src[pos] == ',') ++pos;
+        else if (pos < src.size() && src[pos] == ']') break;
+        else break;
     }
     return out;
 }
@@ -71,11 +101,20 @@ static std::vector<std::string> splitObjects(const std::string& src) {
     std::vector<std::string> objs;
     int depth = 0;
     size_t start = std::string::npos;
+    bool inString = false, escaped = false;
     for (size_t i = 0; i < src.size(); ++i) {
-        if (src[i] == '{') {
+        char ch = src[i];
+        if (inString) {
+            if (escaped) escaped = false;
+            else if (ch == '\\') escaped = true;
+            else if (ch == '"') inString = false;
+            continue;
+        }
+        if (ch == '"') inString = true;
+        else if (ch == '{') {
             if (depth == 0) start = i;
             ++depth;
-        } else if (src[i] == '}') {
+        } else if (ch == '}' && depth > 0) {
             --depth;
             if (depth == 0 && start != std::string::npos)
                 objs.push_back(src.substr(start, i - start + 1));
@@ -93,7 +132,18 @@ Database::Database() {}
 void Database::load(const std::string& path) {
     dbPath_ = path;
     std::ifstream f(path);
-    if (!f) return;
+    if (!f) {
+        // First launch: seed the writable database from the manifest bundled
+        // inside the PKG so the library can be browsed without internet.
+        mkdir(DATA_DIR, 0755);
+        std::ifstream seed("app0:/manifest/manifest.json");
+        if (!seed) return;
+        std::ostringstream seedText;
+        seedText << seed.rdbuf();
+        parseJson(seedText.str());
+        save(path);
+        return;
+    }
     std::ostringstream ss;
     ss << f.rdbuf();
     parseJson(ss.str());
