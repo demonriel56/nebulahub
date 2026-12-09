@@ -5,45 +5,50 @@ Audit date: 2026-12-09.
 
 ## Current result
 
-The project has a GitHub Actions workflow and a Makefile recipe intended to create and validate a PS4 PKG. The workflow now includes `repair/build-pipeline` as a push trigger. **This recipe has not yet completed a successful build in this branch; no installable PKG is verified.** Do not install anything on the console until CI creates and validates the artifact.
+<badge>Build verified</badge>
 
-## Confirmed working source areas (static review only)
+GitHub Actions run [48393681411](https://github.com/demonriel56/nebulahub/actions/runs/48393681411) completed successfully on commit `7c5bdbd74daf979af1e7c3efb812b7c6f1fa16a2`.
 
-- The home screen navigation is implemented for the six main tiles and the renderer has a bitmap-font text implementation. Earlier audit notes saying the renderer and home selection were empty stubs were incorrect; this file supersedes those claims.
-- The database search content-type filter is now applied.
-- Local database serialization now escapes quotes, backslashes, and common control characters.
-- The first-launch bundled manifest path now uses `/app0/manifest/manifest.json`.
-- The build generates a 512×512, 24-bit `icon0.png`.
-- Preview screen now watches completed download jobs and stages files; retry from the preview screen re-queues failed jobs. Staging is manual, not an automatic GoldHEN install.
-- The CDN repository contains a manifest, and its GitHub Pages build and deploy jobs completed successfully. The live URL and individual download links still need runtime checks. The current manifest contains 4 avatar-pack records and 21 theme records; its earlier 1,100/1,500 metadata was inaccurate and is being corrected.
+- The workflow compiled the PS4 ELF, created FSELF, generated binary `param.sfo`, generated GP4, built the PKG, ran `PkgTool.Core pkg_validate`, checked package metadata entries, generated a checksum, and uploaded the artifact.
+- Artifact: `nebulahub-pkg`, ID `16327653837`, approximately 6.0 MB compressed.
+- PKG: `IV0000-NEBU00001_00-NEBULAHUB0000001.pkg`, approximately 6.4 MB.
+- SHA-256: `4659e835e8b0e3ec6985051ecca6a043e942c278c7ac48b82b5b65842ff69ae7`. The included checksum file was independently checked against the downloaded PKG.
+- The package includes the app executable, SFO, 512×512 icon, background image, and bundled manifest.
 
-## Confirmed blockers
+**Important:** this verifies compilation and PKG structure/integrity only. It does not prove the app launches or behaves correctly on a PS4. Do not install it on the console yet.
 
-1. **Networking is deliberately stubbed.** `src/net/fetcher.cpp`: `initNet()` and `freeNet()` are empty; `httpGet()` and `httpDownload()` always fail. Remote manifest refresh, thumbnails, and downloads therefore cannot work.
-2. **Installer does not install packages.** `Installer::launchPkgInstall()` only checks whether a file exists. Theme parts are copied to `/data/pkg/`, but no GoldHEN/Orbis install handoff is invoked. The avatar-pack path reports success after a file-existence check without first copying the downloaded pack into the watched directory. UI messages must not claim installation has started.
-3. **Database JSON serialization is unsafe.** `serializeJson()` writes names, URLs, paths, sources, and tags without escaping quotes, backslashes, or control characters. A name or path containing these characters can corrupt the local database. The parser is also a small hand-written parser rather than a full JSON implementation.
-4. **Build pipeline remains unverified.** The workflow downloads and builds OpenOrbis helper tools, runs the Makefile in the OpenOrbis Docker image, generates `param.sfo`, assembles a GP4/PKG, validates package entries, and uploads an artifact. Tool versions, helper build paths, SFO commands, and GP4/PKG commands must be proven by a successful CI run.
-5. **Manifest generation is heuristic.** `scripts/gen_manifest.py` scrapes archive.org HTML using a narrow filename pattern, pairs theme files only when names end in `_1.pkg` and `_2.pkg`, and emits four bulk avatar-pack entries rather than individual avatar entries. Reported avatar totals describe pack contents, not individual manifest records.
-6. **Runtime startup needs validation.** `main.cpp` does not check SDL/window/renderer/controller initialization failures. The seed path has been corrected to `/app0/manifest/manifest.json`, consistent with OpenOrbis package filesystem conventions, but still needs hardware verification.
-7. **No PS4 hardware test.** Successful compilation alone will not prove the application launches, reads the bundled manifest, receives controller input, accesses storage, or handles downloads/install handoff on the user's firmware/GoldHEN setup.
+## Confirmed implemented (static review + CI build)
 
-## Changes made on this branch
+- Home tiles, library selection, item preview, favorites, downloads, settings, and back navigation are wired.
+- Text is rendered with a bundled public-domain bitmap font; no FreeType runtime dependency.
+- DualShock 4 button masks now match OpenOrbis definitions.
+- Search has a controller-driven on-screen keyboard.
+- The database parser accepts the pretty-printed manifest format; the content-type filter works.
+- Local JSON serialization escapes quotes, backslashes, and common control characters.
+- On first launch, the app attempts to seed the writable database from the manifest bundled in the PKG using both `/app0/` and `app0:/` path forms.
+- Preview watches completed download jobs and hands completed files to the staging routines. Failed preview downloads can be retried.
+- Avatar files can be copied to `/data/AVATARS/`; bulk avatar PKGs and split theme PKGs are staged in `/data/pkg/` for manual installation.
+- The CDN repository contains a manifest and its GitHub Pages build/deploy workflow succeeded.
 
-- Corrected the regular-font URI typo in `src/nebula.h`.
-- Removed the accidentally committed `.bash_history` file from this branch.
-- Fixed the content-type filter in `Database::search()`.
-- Added the audit/repair notes in this file.
+## Remaining blockers
 
-## Required work before release
+1. **Networking is still disabled.** `src/net/fetcher.cpp` has empty `initNet()`/`freeNet()`; `httpGet()` and `httpDownload()` return failure. Therefore live manifest refresh, thumbnails, and content downloads do not work. Offline browsing can use the bundled manifest, but it cannot fetch new content.
+2. **Package installation is manual.** The app stages PKGs but does not invoke GoldHEN's installer. The user must use GoldHEN Package Installer. The app must never report a PKG as installed merely because it was copied.
+3. **PS4 runtime is untested.** No hardware test has confirmed startup, controller input, the `/app0/` manifest path, writable storage, or screen rendering on the target console.
+4. **Initialization error handling is incomplete.** `main.cpp` should check SDL, window, renderer, and controller initialization and show a recoverable error rather than continue with invalid handles.
+5. **JSON parser remains custom.** It handles the current manifest shape and common string escapes, but Unicode escape sequences and unusual nested JSON cases need tests.
+6. **Manifest generator is heuristic.** `scripts/gen_manifest.py` scrapes Archive.org HTML using narrow filename patterns. The manifest currently has four bulk avatar-pack records and 21 theme records; pack-content counts must not be presented as individual manifest-record counts. Individual avatar extraction remains future work.
+7. **Download lifecycle needs more testing.** Queue cancellation, pause/resume, partial-file cleanup, and thread shutdown have not been exercised with a real HTTP implementation.
+8. **No release test on the user's console.** The final PKG must be installed and launched on the PS4 Slim with firmware 13.04 and GoldHEN 2.4b18.12 before it can be called ready.
 
-- Run the current Actions workflow on this branch and fix every build/package error based on the actual logs, not guessed commands.
-- Implement and test PS4 HTTP(S) networking, including TLS, manifest fetch, download streaming, cancellation, and error reporting.
-- Fix JSON escaping/serialization and add tests against the shipped manifest plus strings containing quotes, slashes, and control characters.
-- Correct package-install behavior: either implement a verified GoldHEN-compatible handoff or clearly download/copy packages for manual installation without claiming automatic installation. Validate avatar format and theme split-PKG pairing.
-- Make the manifest generator validate real remote objects and report accurate record counts/sizes.
-- Verify app filesystem paths and all initialization calls on PS4.
-- Test the final PKG on the target PS4 before calling it ready.
+## Next work
+
+- Implement and test PS4 networking/TLS, or explicitly scope the app as an offline catalogue with a supported local import path.
+- Add runtime initialization checks and tests for the shipped manifest parser/serializer.
+- Verify manual staging and the split-theme installation order with GoldHEN Package Installer.
+- Test installation, launch, offline browsing, controller navigation, and storage on the target PS4.
+- Keep changes on `repair/build-pipeline` until hardware validation; do not merge to `main` yet.
 
 ## Safety
 
-No package from this project should be installed on the console until a successful CI artifact is inspected and the runtime behavior is verified. Keep changes on this repair branch until the release is validated.
+The current CI artifact is a successfully built PKG, **not a hardware-verified release**. Do not install it until the remaining runtime and hardware checks are complete.
