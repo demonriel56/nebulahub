@@ -14,6 +14,8 @@
 //  Base screen
 // ─────────────────────────────────────────────
 
+class ScreenManager;
+
 struct ScreenCtx {
     Renderer&   gfx;
     Database&   db;
