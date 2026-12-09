@@ -4,6 +4,9 @@
 #include <SDL2/SDL_image.h>
 #include <string>
 #include <unordered_map>
+#include <cstdint>
+#include <ft2build.h>
+#include FT_FREETYPE_H
 
 struct Color { uint8_t r, g, b, a; };
 
@@ -68,9 +71,21 @@ public:
 private:
     SDL_Renderer* sdl_;
 
-    // Font cache keyed by size+bold
-    // Font cache removed — SDL2_ttf isn't bundled in this toolchain image.
-    // text()/measureText() below degrade to layout-safe placeholders.
+    struct Glyph {
+        SDL_Texture* texture = nullptr;
+        int advance = 0;
+        int left = 0;
+        int top = 0;
+        int width = 0;
+        int height = 0;
+    };
+
+    FT_Library ftLibrary_ = nullptr;
+    FT_Face regularFace_ = nullptr;
+    FT_Face boldFace_ = nullptr;
+    std::unordered_map<uint64_t, Glyph> glyphCache_;
+
+    const Glyph& getGlyph(uint32_t codepoint, int size, bool bold);
 
     // Texture cache keyed by path
     std::unordered_map<std::string, SDL_Texture*> texCache_;
