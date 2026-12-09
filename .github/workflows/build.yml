@@ -2,89 +2,103 @@ name: Build NEBULA HUB PKG
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, repair/build-pipeline ]
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-22.04
-
     steps:
-
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # ── Host-side deps (not needed inside the PS4 docker image) ──────────
+      - name: Set up Go for OpenOrbis packaging helpers
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+
       - name: Install host dependencies
         run: |
-          sudo apt-get update -y
-          sudo apt-get install -y curl unzip imagemagick dotnet-sdk-8.0 fonts-dejavu
+          sudo apt-get update
+          sudo apt-get install -y curl imagemagick fonts-dejavu
 
-      # ── Fonts (host side) ─────────────────────────────────────────────────
-      - name: Get fonts
+      - name: Prepare font and app icons
+        shell: bash
         run: |
-          mkdir -p assets/fonts
-          curl -sfL -o assets/fonts/NotoSans-Regular.ttf \
-            "https://github.com/google/fonts/raw/main/ofl/notosans/NotoSans-Regular.ttf" || true
-          curl -sfL -o assets/fonts/NotoSans-Bold.ttf \
-            "https://github.com/google/fonts/raw/main/ofl/notosans/NotoSans-Bold.ttf" || true
-          [ ! -s assets/fonts/NotoSans-Regular.ttf ] && \
-            cp /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf assets/fonts/NotoSans-Regular.ttf || true
-          [ ! -s assets/fonts/NotoSans-Bold.ttf ] && \
-            cp /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf assets/fonts/NotoSans-Bold.ttf || true
-          ls -lh assets/fonts/
-
-      # ── Icons (host side) ─────────────────────────────────────────────────
-      - name: Generate app icons
-        run: |
-          mkdir -p sce_sys
+          set -euo pipefail
+          mkdir -p assets/fonts sce_sys
+          curl -fsSL "https://github.com/google/fonts/raw/main/ofl/notosans/NotoSans-Regular.ttf" -o assets/fonts/NotoSans-Regular.ttf
+          curl -fsSL "https://github.com/google/fonts/raw/main/ofl/notosans/NotoSans-Bold.ttf" -o assets/fonts/NotoSans-Bold.ttf
           convert -size 228x128 gradient:'#0D0D1A-#1A0A30' \
-            -font DejaVu-Sans-Bold -pointsize 18 \
-            -fill '#9B4FFF' -annotate +14+42 'NEBULA HUB' \
-            -fill '#AAAACC' -pointsize 13 \
-            -annotate +14+62 'Avatar & Theme Library' \
-            sce_sys/icon0.png
+            -font DejaVu-Sans-Bold -pointsize 18 -fill '#9B4FFF' -annotate +14+42 'NEBULA HUB' \
+            -fill '#AAAACC' -pointsize 13 -annotate +14+62 'Avatar & Theme Library' sce_sys/icon0.png
           convert -size 1920x1080 gradient:'#07071A-#0A0A20' \
-            -font DejaVu-Sans-Bold -pointsize 96 \
-            -fill '#7B2FFF' -gravity Center -annotate +0-100 'NEBULA HUB' \
-            -font DejaVu-Sans -pointsize 36 \
-            -fill '#6666AA' -gravity Center \
-            -annotate +0+20 'The Ultimate PS4 Customization Library' \
-            sce_sys/pic0.png
+            -font DejaVu-Sans-Bold -pointsize 96 -fill '#7B2FFF' -gravity Center -annotate +0-100 'NEBULA HUB' \
+            -font DejaVu-Sans -pointsize 36 -fill '#6666AA' -gravity Center -annotate +0+20 'The Ultimate PS4 Customization Library' sce_sys/pic0.png
           cp sce_sys/pic0.png sce_sys/bg0.png
-          ls -lh sce_sys/
+          test -s sce_sys/icon0.png
+          test -s assets/fonts/NotoSans-Regular.ttf
+          test -s assets/fonts/NotoSans-Bold.ttf
 
-      # ── Compile + link + FSELF + GP4 — ALL inside the official Docker image ──
-      - name: Build ELF / FSELF / GP4 (OpenOrbis Docker toolchain)
+      - name: Build OpenOrbis packaging helpers
+        shell: bash
         run: |
-          docker pull openorbisofficial/toolchain:latest
+          set -euo pipefail
+          mkdir -p /tmp/create-fself-bin /tmp/create-gp4-src
+          curl -fsSL https://github.com/OpenOrbis/create-fself/releases/download/v1.3/binaries.tar.gz | tar -xz -C /tmp/create-fself-bin
+          fself="$(find /tmp/create-fself-bin -type f -name create-fself -print -quit)"
+          test -n "$fself"
+          install -m 0755 "$fself" /tmp/create-fself
+          curl -fsSL https://github.com/OpenOrbis/create-gp4/archive/refs/heads/master.tar.gz | tar -xz -C /tmp/create-gp4-src --strip-components=1
+          (cd /tmp/create-gp4-src/cmd/create-gp4 && go build -o /tmp/create-gp4 .)
+          chmod 0755 /tmp/create-gp4
 
-          # Make the whole workspace writable so the container (running as
-          # a different internal user) can create .o files, eboot.elf, etc.
-          chmod -R 777 "$(pwd)"
-
-          docker run --rm \
+      - name: Compile and assemble PS4 PKG
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm --platform linux/amd64 --user root \
             -w /workspace \
-            -v "$(pwd)":/workspace \
+            -v "${GITHUB_WORKSPACE}:/workspace" \
+            -v /tmp/create-fself:/lib/OpenOrbisSDK/bin/linux/create-fself:ro \
+            -v /tmp/create-gp4:/lib/OpenOrbisSDK/bin/linux/create-gp4:ro \
+            -e OO_PS4_TOOLCHAIN=/lib/OpenOrbisSDK \
             openorbisofficial/toolchain:latest \
-              openorbisofficial/toolchain:latest \
-  bash -c "apt-get update -qq && apt-get install -y -qq python3 2>&1 | tail -5; make eboot.elf; echo '--- make_fself.py --help ---'; python3 /lib/OpenOrbisSDK/scripts/make_fself.py --help 2>&1; echo '--- trying it on our real eboot.elf ---'; python3 /lib/OpenOrbisSDK/scripts/make_fself.py eboot.elf eboot.bin 2>&1; ls -la eboot.bin 2>&1"bash -c "make all"
+            bash -lc 'set -euo pipefail; make clean; make pkg; ls -lh IV0000-NEBU00001_00-NEBULAHUB0000001.pkg'
 
-          echo "=== Build artifacts ==="
-          ls -lh eboot.elf eboot.bin 2>&1 || true
+      - name: Validate package contents
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm --platform linux/amd64 --user root \
+            -w /workspace \
+            -v "${GITHUB_WORKSPACE}:/workspace" \
+            -e OO_PS4_TOOLCHAIN=/lib/OpenOrbisSDK \
+            openorbisofficial/toolchain:latest \
+            bash -lc 'set -euo pipefail; pkg=IV0000-NEBU00001_00-NEBULAHUB0000001.pkg; test -s "$pkg"; "$OO_PS4_TOOLCHAIN/bin/linux/PkgTool.Core" pkg_validate --verbose "$pkg"; "$OO_PS4_TOOLCHAIN/bin/linux/PkgTool.Core" pkg_listentries "$pkg" | tee /tmp/pkg-entries.txt; grep -q ICON0_PNG /tmp/pkg-entries.txt; grep -q PARAM_SFO /tmp/pkg-entries.txt; grep -q EBOOT_BIN /tmp/pkg-entries.txt'
 
-      # NOTE: param.sfo and final PKG assembly are intentionally NOT attempted
-      # this round. We now have a real toolchain-provided PkgTool.Core binary
-      # (bin/linux/PkgTool.Core, no dotnet needed) and a real template.gp4 —
-      # but haven't seen either one's actual required syntax/fields yet. The
-      # step above prints both so the next commit can use them with certainty
-      # instead of guessing subcommand names again.
+      - name: Calculate package checksum
+        run: sha256sum IV0000-NEBU00001_00-NEBULAHUB0000001.pkg > IV0000-NEBU00001_00-NEBULAHUB0000001.pkg.sha256
+
+      - name: Upload installable package
+        uses: actions/upload-artifact@v4
+        with:
+          name: nebulahub-pkg
+          path: |
+            IV0000-NEBU00001_00-NEBULAHUB0000001.pkg
+            IV0000-NEBU00001_00-NEBULAHUB0000001.pkg.sha256
+          if-no-files-found: error
 
       - name: Create GitHub Release on tag
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: nebulahub.pkg
+          files: |
+            IV0000-NEBU00001_00-NEBULAHUB0000001.pkg
+            IV0000-NEBU00001_00-NEBULAHUB0000001.pkg.sha256
           name: "NEBULA HUB ${{ github.ref_name }}"
           body: |
             PS4 homebrew — avatar & theme library.
