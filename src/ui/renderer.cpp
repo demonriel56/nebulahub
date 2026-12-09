@@ -1,6 +1,7 @@
-// NEBULA HUB — Renderer (SDL2 + FreeType)
+// NEBULA HUB — Renderer (SDL2 + bundled bitmap font)
 
 #include "renderer.h"
+#include "font8x8_basic.h"
 #include <cstring>
 #include <cmath>
 #include <algorithm>
@@ -10,46 +11,58 @@ static std::vector<uint32_t> decodeUtf8(const std::string& text) {
     std::vector<uint32_t> out;
     for (size_t i = 0; i < text.size();) {
         unsigned char c = (unsigned char)text[i++];
-        if (c < 0x80) {
-            out.push_back(c);
-        } else if ((c & 0xE0) == 0xC0 && i < text.size()) {
-            uint32_t cp = ((uint32_t)(c & 0x1F) << 6) |
-                          ((unsigned char)text[i++] & 0x3F);
-            out.push_back(cp);
+        if (c < 0x80) out.push_back(c);
+        else if ((c & 0xE0) == 0xC0 && i < text.size()) {
+            out.push_back(((uint32_t)(c & 0x1F) << 6) |
+                          ((unsigned char)text[i++] & 0x3F));
         } else if ((c & 0xF0) == 0xE0 && i + 1 < text.size()) {
             uint32_t cp = ((uint32_t)(c & 0x0F) << 12) |
                           ((uint32_t)((unsigned char)text[i] & 0x3F) << 6) |
                           ((unsigned char)text[i + 1] & 0x3F);
-            i += 2;
-            out.push_back(cp);
+            i += 2; out.push_back(cp);
         } else if ((c & 0xF8) == 0xF0 && i + 2 < text.size()) {
             uint32_t cp = ((uint32_t)(c & 0x07) << 18) |
                           ((uint32_t)((unsigned char)text[i] & 0x3F) << 12) |
                           ((uint32_t)((unsigned char)text[i + 1] & 0x3F) << 6) |
                           ((unsigned char)text[i + 2] & 0x3F);
-            i += 3;
-            out.push_back(cp);
-        } else {
-            out.push_back(0xFFFD);
-        }
+            i += 3; out.push_back(cp);
+        } else out.push_back('?');
     }
     return out;
 }
 
-Renderer::Renderer(SDL_Renderer* r) : sdl_(r) {
-    if (FT_Init_FreeType(&ftLibrary_) != 0) return;
-    FT_New_Face(ftLibrary_, "app0:/assets/fonts/NotoSans-Regular.ttf", 0, &regularFace_);
-    FT_New_Face(ftLibrary_, "app0:/assets/fonts/NotoSans-Bold.ttf", 0, &boldFace_);
-    if (!boldFace_) boldFace_ = regularFace_;
+static uint32_t bitmapCodepoint(uint32_t cp) {
+    if (cp < 128) return cp;
+    switch (cp) {
+        case 0x2013: case 0x2014: case 0x2212: return '-';
+        case 0x2026: return '.';
+        case 0x2715: case 0x2716: return 'X';
+        case 0x2713: return 'v';
+        case 0x2605: case 0x2606: return '*';
+        case 0x25CB: return 'O';
+        case 0x25A1: return '#';
+        case 0x25B3: return '^';
+        case 0x2190: return '<';
+        case 0x2192: return '>';
+        case 0x2191: return '^';
+        case 0x2193: return 'v';
+        case 0x00E1: case 0x00E0: case 0x00E4: case 0x00C1: return 'a';
+        case 0x00E9: case 0x00E8: case 0x00EB: case 0x00C9: return 'e';
+        case 0x00ED: case 0x00EC: case 0x00EF: case 0x00CD: return 'i';
+        case 0x00F3: case 0x00F2: case 0x00F6: case 0x00D3: return 'o';
+        case 0x00FA: case 0x00F9: case 0x00FC: case 0x00DA: return 'u';
+        case 0x00F1: case 0x00D1: return 'n';
+        case 0x00E7: case 0x00C7: return 'c';
+        default: return '?';
+    }
 }
+
+Renderer::Renderer(SDL_Renderer* r) : sdl_(r) {}
 
 Renderer::~Renderer() {
     for (auto& [k, t] : texCache_) SDL_DestroyTexture(t);
     for (auto& [k, g] : glyphCache_)
         if (g.texture) SDL_DestroyTexture(g.texture);
-    if (boldFace_ && boldFace_ != regularFace_) FT_Done_Face(boldFace_);
-    if (regularFace_) FT_Done_Face(regularFace_);
-    if (ftLibrary_) FT_Done_FreeType(ftLibrary_);
 }
 
 const Renderer::Glyph& Renderer::getGlyph(uint32_t codepoint, int size, bool bold) {
@@ -60,44 +73,45 @@ const Renderer::Glyph& Renderer::getGlyph(uint32_t codepoint, int size, bool bol
     if (found != glyphCache_.end()) return found->second;
 
     Glyph glyph;
-    FT_Face face = bold ? boldFace_ : regularFace_;
-    if (!face || FT_Set_Pixel_Sizes(face, 0, (FT_UInt)std::max(1, size)) != 0 ||
-        FT_Load_Char(face, codepoint, FT_LOAD_RENDER) != 0) {
-        return glyphCache_.emplace(key, glyph).first->second;
-    }
+    glyph.advance = std::max(1, size);
+    glyph.width = std::max(1, size);
+    glyph.height = std::max(1, size);
+    glyph.left = 0;
+    glyph.top = size;
 
-    FT_GlyphSlot slot = face->glyph;
-    glyph.advance = (int)(slot->advance.x >> 6);
-    glyph.left = slot->bitmap_left;
-    glyph.top = slot->bitmap_top;
-    glyph.width = (int)slot->bitmap.width;
-    glyph.height = (int)slot->bitmap.rows;
+    uint32_t cp = bitmapCodepoint(codepoint);
+    if (cp > 127) cp = '?';
 
-    if (glyph.width > 0 && glyph.height > 0) {
-        SDL_Surface* surface = SDL_CreateRGBSurfaceWithFormat(
-            0, glyph.width, glyph.height, 32, SDL_PIXELFORMAT_RGBA32);
-        if (surface) {
-            SDL_LockSurface(surface);
-            for (int y = 0; y < glyph.height; ++y) {
-                Uint32* row = (Uint32*)((Uint8*)surface->pixels + y * surface->pitch);
-                const unsigned char* src = slot->bitmap.buffer + y * slot->bitmap.pitch;
-                for (int x = 0; x < glyph.width; ++x) {
-                    Uint8 alpha = 0;
-                    if (slot->bitmap.pixel_mode == FT_PIXEL_MODE_GRAY) {
-                        alpha = src[x];
-                    } else if (slot->bitmap.pixel_mode == FT_PIXEL_MODE_MONO) {
-                        alpha = (src[x >> 3] & (0x80 >> (x & 7))) ? 255 : 0;
+    SDL_Surface* surface = SDL_CreateRGBSurfaceWithFormat(
+        0, glyph.width, glyph.height, 32, SDL_PIXELFORMAT_RGBA32);
+    if (surface) {
+        SDL_LockSurface(surface);
+        SDL_FillRect(surface, nullptr, SDL_MapRGBA(surface->format, 255, 255, 255, 0));
+        for (int row = 0; row < 8; ++row) {
+            unsigned char bits = font8x8_basic[cp][row];
+            int y0 = (row * size) / 8;
+            int y1 = ((row + 1) * size) / 8;
+            for (int col = 0; col < 8; ++col) {
+                if (!(bits & (1u << col))) continue;
+                int x0 = (col * size) / 8;
+                int x1 = ((col + 1) * size) / 8;
+                if (x1 <= x0) x1 = x0 + 1;
+                if (y1 <= y0) y1 = y0 + 1;
+                for (int y = y0; y < y1 && y < size; ++y) {
+                    Uint32* pixels = (Uint32*)((Uint8*)surface->pixels + y * surface->pitch);
+                    for (int x = x0; x < x1 && x < size; ++x) {
+                        pixels[x] = SDL_MapRGBA(surface->format, 255, 255, 255, 255);
+                        if (bold && x + 1 < size)
+                            pixels[x + 1] = SDL_MapRGBA(surface->format, 255, 255, 255, 255);
                     }
-                    row[x] = SDL_MapRGBA(surface->format, 255, 255, 255, alpha);
                 }
             }
-            SDL_UnlockSurface(surface);
-            glyph.texture = SDL_CreateTextureFromSurface(sdl_, surface);
-            SDL_FreeSurface(surface);
-            if (glyph.texture) SDL_SetTextureBlendMode(glyph.texture, SDL_BLENDMODE_BLEND);
         }
+        SDL_UnlockSurface(surface);
+        glyph.texture = SDL_CreateTextureFromSurface(sdl_, surface);
+        SDL_FreeSurface(surface);
+        if (glyph.texture) SDL_SetTextureBlendMode(glyph.texture, SDL_BLENDMODE_BLEND);
     }
-
     return glyphCache_.emplace(key, glyph).first->second;
 }
 
@@ -167,14 +181,12 @@ void Renderer::gradientH(int x, int y, int w, int h, Color left, Color right) {
 
 void Renderer::text(const std::string& str, int x, int y, Color c,
                     int size, bool bold, bool shadow) {
-    if (!regularFace_ || size <= 0) return;
+    if (size <= 0) return;
     int penX = x;
-    const int baseline = y + size;
     for (uint32_t cp : decodeUtf8(str)) {
         const Glyph& glyph = getGlyph(cp, size, bold);
         if (glyph.texture) {
-            SDL_Rect dst{penX + glyph.left, baseline - glyph.top,
-                         glyph.width, glyph.height};
+            SDL_Rect dst{penX + glyph.left, y, glyph.width, glyph.height};
             if (shadow) {
                 SDL_SetTextureColorMod(glyph.texture, 0, 0, 0);
                 SDL_SetTextureAlphaMod(glyph.texture, c.a);
@@ -191,9 +203,7 @@ void Renderer::text(const std::string& str, int x, int y, Color c,
 }
 
 SDL_Point Renderer::measureText(const std::string& str, int size, bool bold) {
-    if (!regularFace_ || size <= 0) {
-        return {(int)(str.size() * size * 0.55f), (int)(size * 1.2f)};
-    }
+    if (size <= 0) return {0, 0};
     int width = 0;
     for (uint32_t cp : decodeUtf8(str))
         width += getGlyph(cp, size, bold).advance;
@@ -212,13 +222,12 @@ std::string Renderer::truncate(const std::string& str, int maxWidth, int size, b
     if (measureText(str, size, bold).x <= maxWidth) return str;
     std::string s = str;
     while (!s.empty()) {
-        // Remove one complete UTF-8 codepoint.
         size_t p = s.size() - 1;
         while (p > 0 && ((unsigned char)s[p] & 0xC0) == 0x80) --p;
         s.erase(p);
-        if (measureText(s + "…", size, bold).x <= maxWidth) return s + "…";
+        if (measureText(s + "...", size, bold).x <= maxWidth) return s + "...";
     }
-    return "…";
+    return "...";
 }
 
 SDL_Texture* Renderer::loadTexture(const std::string& path) {
