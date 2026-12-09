@@ -189,9 +189,12 @@ void LibraryScreen::loadThumb(ScreenCtx& ctx, ContentEntry* e) {
     if (thumbs_.count(e->id)) return;
     if (e->previewUrl.empty()) return;
     std::string cacheKey = e->id;
-    ctx.net.fetchThumbAsync(e->previewUrl, cacheKey, [this, e](std::string path) {
-        // Will be loaded on next render
-        e->localPath = path; // reuse local path as thumb indicator
+    Database* db = &ctx.db;
+    const std::string id = e->id;
+    ctx.net.fetchThumbAsync(e->previewUrl, cacheKey, [db, id](std::string path) {
+        // Database owns entries for the app lifetime; look up by ID in case
+        // a manifest refresh rehashed the underlying unordered_map.
+        if (ContentEntry* current = db->byId(id)) current->previewPath = path;
     });
 }
 
@@ -209,8 +212,8 @@ void LibraryScreen::drawCard(ScreenCtx& ctx, ContentEntry* e, int x, int y, bool
     SDL_Texture* thumb = nullptr;
     auto it = thumbs_.find(e->id);
     if (it != thumbs_.end()) thumb = it->second;
-    if (!thumb && !e->localPath.empty()) {
-        thumb = gfx.loadTexture(e->localPath);
+    if (!thumb && !e->previewPath.empty()) {
+        thumb = gfx.loadTexture(e->previewPath);
         if (thumb) thumbs_[e->id] = thumb;
     }
 
@@ -717,14 +720,16 @@ void PreviewScreen::render(ScreenCtx& ctx) {
     gfx.fillRoundRect(artX - 8, artY - 8, artW + 16, artH + 16, 16,
                       fromHex(0x1A1A2EFF));
 
-    if (!thumbLoaded_ && !entry_->previewUrl.empty()) {
-        ctx.net.fetchThumbAsync(entry_->previewUrl, entry_->id, [this](std::string path){
-            thumbLoaded_ = true;
-            entry_->localPath = path;
+    if (!thumbRequested_ && entry_->previewPath.empty() && !entry_->previewUrl.empty()) {
+        thumbRequested_ = true;
+        Database* db = &ctx.db;
+        const std::string id = entry_->id;
+        ctx.net.fetchThumbAsync(entry_->previewUrl, id, [db, id](std::string path) {
+            if (ContentEntry* current = db->byId(id)) current->previewPath = path;
         });
     }
     SDL_Texture* t = nullptr;
-    if (!entry_->localPath.empty()) t = gfx.loadTexture(entry_->localPath);
+    if (!entry_->previewPath.empty()) t = gfx.loadTexture(entry_->previewPath);
     if (t) {
         gfx.drawTexture(t, artX, artY, artW, artH);
     } else {
