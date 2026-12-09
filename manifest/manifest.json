@@ -1,11 +1,10 @@
 {
   "version": "1.0.0",
   "generated": "2026-11-19",
-  "total_avatars": 1100,
-  "total_themes": 1500,
-  "note": "Bulk avatar FPKGs from archive.org/download/ps4-jb-avatars — each entry is a full pack installable as a PS4 PKG via GoldHEN. Individual xavatar extraction planned for v1.1.",
+  "total_avatars": 4,
+  "total_themes": 21,
+  "note": "Current catalog snapshot: 4 bulk avatar PKG pack records and 21 theme PKG-pair records. Avatar packs contain multiple individual avatars; they are not listed as individual avatar records.",
   "entries": [
-
     {
       "id": "av_pack_001",
       "name": "Extra Avatars Mega Pack",
@@ -23,9 +22,12 @@
       "file_format": "xavatar_fpkg",
       "source": "F1nnish / archive.org",
       "install_method": "pkg_install",
-      "tags": ["mixed","pack","600+"]
+      "tags": [
+        "mixed",
+        "pack",
+        "600+"
+      ]
     },
-
     {
       "id": "av_pack_002",
       "name": "Extra Avatars — Anime Pack",
@@ -43,9 +45,16 @@
       "file_format": "xavatar_fpkg",
       "source": "F1nnish / archive.org",
       "install_method": "pkg_install",
-      "tags": ["anime","pack","200+","naruto","dragonball","onepiece","demonslayer"]
+      "tags": [
+        "anime",
+        "pack",
+        "200+",
+        "naruto",
+        "dragonball",
+        "onepiece",
+        "demonslayer"
+      ]
     },
-
     {
       "id": "av_pack_003",
       "name": "Extra Avatars — PSN Originals",
@@ -63,9 +72,14 @@
       "file_format": "xavatar_fpkg",
       "source": "F1nnish / archive.org",
       "install_method": "pkg_install",
-      "tags": ["psn","official","playstation","pack","300+"]
+      "tags": [
+        "psn",
+        "official",
+        "playstation",
+        "pack",
+        "300+"
+      ]
     },
-
     {
       "id": "av_pack_004",
       "name": "Extra Avatars — Games Pack",
@@ -83,9 +97,15 @@
       "file_format": "xavatar_fpkg",
       "source": "F1nnish / archive.org",
       "install_method": "pkg_install",
-      "tags": ["games","godofwar","spiderman","horizon","uncharted","pack"]
+      "tags": [
+        "games",
+        "godofwar",
+        "spiderman",
+        "horizon",
+        "uncharted",
+        "pack"
+      ]
     },
-
     {
       "id": "th_god_of_war_static",
       "name": "God of War — Static Theme",
@@ -103,9 +123,14 @@
       "file_format": "pkg_split",
       "source": "ps4-permanent-themes-repository / archive.org",
       "install_method": "pkg_install",
-      "tags": ["god_of_war","kratos","playstation","dark","static"]
+      "tags": [
+        "god_of_war",
+        "kratos",
+        "playstation",
+        "dark",
+        "static"
+      ]
     },
-
     {
       "id": "th_ghost_tsushima_dyn",
       "name": "Ghost of Tsushima — Dynamic Theme",
@@ -123,9 +148,15 @@
       "file_format": "pkg_split",
       "source": "ps4-permanent-themes-repository / archive.org",
       "install_method": "pkg_install",
-      "tags": ["ghost_of_tsushima","samurai","japan","dynamic","animated","nature"]
+      "tags": [
+        "ghost_of_tsushima",
+        "samurai",
+        "japan",
+        "dynamic",
+        "animated",
+        "nature"
+      ]
     },
-
     {
       "id": "th_bloodborne_dyn",
       "name": "Bloodborne — Dynamic Theme",
@@ -143,9 +174,15 @@
       "file_format": "pkg_split",
       "source": "ps4-permanent-themes-repository / archive.org",
       "install_method": "pkg_install",
-      "tags": ["bloodborne","dark","gothic","fromsoft","dynamic","animated"]
+      "tags": [
+        "bloodborne",
+        "dark",
+        "gothic",
+        "fromsoft",
+        "dynamic",
+        "animated"
+      ]
     },
-
     {
       "id": "th_dark_souls_3_static",
       "name": "Dark Souls III — Static Theme",
@@ -163,9 +200,15 @@
       "file_format": "pkg_split",
       "source": "ps4-permanent-themes-repository / archive.org",
       "install_method": "pkg_install",
-      "tags": ["dark_souls","fromsoft","dark","fire","knight","static"]
+      "tags": [
+        "dark_souls",
+        "fromsoft",
+        "dark",
+        "fire",
+        "knight",
+        "static"
+      ]
     },
-
     {
       "id": "th_cyberpunk_dyn",
       "name": "Cyberpunk 2077 — Dynamic Theme",
@@ -183,9 +226,15 @@
       "file_format": "pkg_split",
       "source": "ps4-permanent-themes-repository / archive.org",
       "install_method": "pkg_install",
-      "tags": ["cyberpunk","night_city","neon","sci-fi","dynamic","animated"]
+      "tags": [
+        "cyberpunk",
+        "night_city",
+        "neon",
+        "sci-fi",
+        "dynamic",
+        "animated"
+      ]
     },
-
     {
       "id": "th_spiderman_dyn",
       "name": "Spider-Man — Dynamic Theme",
@@ -203,9 +252,15 @@
       "file_format": "pkg_split",
       "source": "ps4-permanent-themes-repository / archive.org",
       "install_method": "pkg_install",
-      "tags": ["spiderman","marvel","superhero","dynamic","animated","new_york"]
+      "tags": [
+        "spiderman",
+        "marvel",
+        "superhero",
+        "dynamic",
+        "animated",
+        "new_york"
+      ]
     },
-
     {
       "id": "th_horizon_zd_dyn",
       "name": "Horizon Zero Dawn — Dynamic Theme",
@@ -223,9 +278,15 @@
       "file_format": "pkg_split",
       "source": "ps4-permanent-themes-repository / archive.org",
       "install_method": "pkg_install",
-      "tags": ["horizon","aloy","nature","dino","dynamic","animated"]
+      "tags": [
+        "horizon",
+        "aloy",
+        "nature",
+        "dino",
+        "dynamic",
+        "animated"
+      ]
     },
-
     {
       "id": "th_last_of_us_dyn",
       "name": "The Last of Us Part II — Dynamic Theme",
@@ -243,9 +304,16 @@
       "file_format": "pkg_split",
       "source": "ps4-permanent-themes-repository / archive.org",
       "install_method": "pkg_install",
-      "tags": ["last_of_us","ellie","joel","dark","post_apocalyptic","dynamic","animated"]
+      "tags": [
+        "last_of_us",
+        "ellie",
+        "joel",
+        "dark",
+        "post_apocalyptic",
+        "dynamic",
+        "animated"
+      ]
     },
-
     {
       "id": "th_rdr2_dyn",
       "name": "Red Dead Redemption 2 — Dynamic Theme",
@@ -263,9 +331,16 @@
       "file_format": "pkg_split",
       "source": "ps4-permanent-themes-repository / archive.org",
       "install_method": "pkg_install",
-      "tags": ["rdr2","western","rockstar","arthur","nature","dynamic","animated"]
+      "tags": [
+        "rdr2",
+        "western",
+        "rockstar",
+        "arthur",
+        "nature",
+        "dynamic",
+        "animated"
+      ]
     },
-
     {
       "id": "th_ff7_remake_dyn",
       "name": "Final Fantasy VII Remake — Dynamic Theme",
@@ -283,9 +358,17 @@
       "file_format": "pkg_split",
       "source": "ps4-permanent-themes-repository / archive.org",
       "install_method": "pkg_install",
-      "tags": ["ff7","cloud","tifa","aerith","final_fantasy","square_enix","dynamic","animated"]
+      "tags": [
+        "ff7",
+        "cloud",
+        "tifa",
+        "aerith",
+        "final_fantasy",
+        "square_enix",
+        "dynamic",
+        "animated"
+      ]
     },
-
     {
       "id": "th_ds_death_dyn",
       "name": "Death Stranding — Dynamic Theme",
@@ -303,9 +386,16 @@
       "file_format": "pkg_split",
       "source": "ps4-permanent-themes-repository / archive.org",
       "install_method": "pkg_install",
-      "tags": ["death_stranding","kojima","sam","bb","rain","dynamic","animated"]
+      "tags": [
+        "death_stranding",
+        "kojima",
+        "sam",
+        "bb",
+        "rain",
+        "dynamic",
+        "animated"
+      ]
     },
-
     {
       "id": "th_minecraft_static",
       "name": "Minecraft — Static Theme",
@@ -323,9 +413,14 @@
       "file_format": "pkg_split",
       "source": "ps4-permanent-themes-repository / archive.org",
       "install_method": "pkg_install",
-      "tags": ["minecraft","pixel","blocks","creeper","static"]
+      "tags": [
+        "minecraft",
+        "pixel",
+        "blocks",
+        "creeper",
+        "static"
+      ]
     },
-
     {
       "id": "th_crash_bandicoot_dyn",
       "name": "Crash Bandicoot N. Sane Trilogy — Dynamic Theme",
@@ -343,9 +438,15 @@
       "file_format": "pkg_split",
       "source": "ps4-permanent-themes-repository / archive.org",
       "install_method": "pkg_install",
-      "tags": ["crash","bandicoot","classic","fun","dynamic","animated"]
+      "tags": [
+        "crash",
+        "bandicoot",
+        "classic",
+        "fun",
+        "dynamic",
+        "animated"
+      ]
     },
-
     {
       "id": "th_naruto_shippuden_dyn",
       "name": "Naruto Shippuden — Dynamic Theme",
@@ -363,9 +464,16 @@
       "file_format": "pkg_split",
       "source": "ps4-permanent-themes-repository / archive.org",
       "install_method": "pkg_install",
-      "tags": ["naruto","anime","ninja","konoha","sasuke","dynamic","animated"]
+      "tags": [
+        "naruto",
+        "anime",
+        "ninja",
+        "konoha",
+        "sasuke",
+        "dynamic",
+        "animated"
+      ]
     },
-
     {
       "id": "th_dbz_kakarot_dyn",
       "name": "Dragon Ball Z Kakarot — Dynamic Theme",
@@ -383,9 +491,15 @@
       "file_format": "pkg_split",
       "source": "ps4-permanent-themes-repository / archive.org",
       "install_method": "pkg_install",
-      "tags": ["dragonball","goku","vegeta","anime","dynamic","animated"]
+      "tags": [
+        "dragonball",
+        "goku",
+        "vegeta",
+        "anime",
+        "dynamic",
+        "animated"
+      ]
     },
-
     {
       "id": "th_one_piece_dyn",
       "name": "One Piece — Dynamic Theme",
@@ -403,9 +517,16 @@
       "file_format": "pkg_split",
       "source": "ps4-permanent-themes-repository / archive.org",
       "install_method": "pkg_install",
-      "tags": ["onepiece","luffy","zoro","nami","anime","dynamic","animated"]
+      "tags": [
+        "onepiece",
+        "luffy",
+        "zoro",
+        "nami",
+        "anime",
+        "dynamic",
+        "animated"
+      ]
     },
-
     {
       "id": "th_demon_slayer_dyn",
       "name": "Demon Slayer — Dynamic Theme",
@@ -423,9 +544,15 @@
       "file_format": "pkg_split",
       "source": "ps4-permanent-themes-repository / archive.org",
       "install_method": "pkg_install",
-      "tags": ["demonslayer","tanjiro","nezuko","anime","dynamic","animated"]
+      "tags": [
+        "demonslayer",
+        "tanjiro",
+        "nezuko",
+        "anime",
+        "dynamic",
+        "animated"
+      ]
     },
-
     {
       "id": "th_attack_on_titan_dyn",
       "name": "Attack on Titan — Dynamic Theme",
@@ -443,9 +570,16 @@
       "file_format": "pkg_split",
       "source": "ps4-permanent-themes-repository / archive.org",
       "install_method": "pkg_install",
-      "tags": ["aot","eren","mikasa","levi","anime","dynamic","animated"]
+      "tags": [
+        "aot",
+        "eren",
+        "mikasa",
+        "levi",
+        "anime",
+        "dynamic",
+        "animated"
+      ]
     },
-
     {
       "id": "th_miku_dyn",
       "name": "Hatsune Miku — Dynamic Theme",
@@ -463,9 +597,16 @@
       "file_format": "pkg_split",
       "source": "ps4-permanent-themes-repository / archive.org",
       "install_method": "pkg_install",
-      "tags": ["miku","vocaloid","anime","music","teal","dynamic","animated"]
+      "tags": [
+        "miku",
+        "vocaloid",
+        "anime",
+        "music",
+        "teal",
+        "dynamic",
+        "animated"
+      ]
     },
-
     {
       "id": "th_witcher3_dyn",
       "name": "The Witcher 3 — Dynamic Theme",
@@ -483,9 +624,16 @@
       "file_format": "pkg_split",
       "source": "ps4-permanent-themes-repository / archive.org",
       "install_method": "pkg_install",
-      "tags": ["witcher","geralt","ciri","dark","fantasy","dynamic","animated"]
+      "tags": [
+        "witcher",
+        "geralt",
+        "ciri",
+        "dark",
+        "fantasy",
+        "dynamic",
+        "animated"
+      ]
     },
-
     {
       "id": "th_detroit_dyn",
       "name": "Detroit Become Human — Dynamic Theme",
@@ -503,8 +651,15 @@
       "file_format": "pkg_split",
       "source": "ps4-permanent-themes-repository / archive.org",
       "install_method": "pkg_install",
-      "tags": ["detroit","android","quantic","sci-fi","dark","dynamic","animated"]
+      "tags": [
+        "detroit",
+        "android",
+        "quantic",
+        "sci-fi",
+        "dark",
+        "dynamic",
+        "animated"
+      ]
     }
-
   ]
 }

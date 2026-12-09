@@ -11,7 +11,11 @@ The project has a GitHub Actions workflow and a Makefile recipe intended to crea
 
 - The home screen navigation is implemented for the six main tiles and the renderer has a bitmap-font text implementation. Earlier audit notes saying the renderer and home selection were empty stubs were incorrect; this file supersedes those claims.
 - The database search content-type filter is now applied.
-- The CDN repository contains a manifest, and its GitHub Pages build and deploy jobs completed successfully. The live URL and individual download links still need runtime checks.
+- Local database serialization now escapes quotes, backslashes, and common control characters.
+- The first-launch bundled manifest path now uses `/app0/manifest/manifest.json`.
+- The build generates a 512×512, 24-bit `icon0.png`.
+- Preview screen now watches completed download jobs and stages files; retry from the preview screen re-queues failed jobs. Staging is manual, not an automatic GoldHEN install.
+- The CDN repository contains a manifest, and its GitHub Pages build and deploy jobs completed successfully. The live URL and individual download links still need runtime checks. The current manifest contains 4 avatar-pack records and 21 theme records; its earlier 1,100/1,500 metadata was inaccurate and is being corrected.
 
 ## Confirmed blockers
 
@@ -20,7 +24,7 @@ The project has a GitHub Actions workflow and a Makefile recipe intended to crea
 3. **Database JSON serialization is unsafe.** `serializeJson()` writes names, URLs, paths, sources, and tags without escaping quotes, backslashes, or control characters. A name or path containing these characters can corrupt the local database. The parser is also a small hand-written parser rather than a full JSON implementation.
 4. **Build pipeline remains unverified.** The workflow downloads and builds OpenOrbis helper tools, runs the Makefile in the OpenOrbis Docker image, generates `param.sfo`, assembles a GP4/PKG, validates package entries, and uploads an artifact. Tool versions, helper build paths, SFO commands, and GP4/PKG commands must be proven by a successful CI run.
 5. **Manifest generation is heuristic.** `scripts/gen_manifest.py` scrapes archive.org HTML using a narrow filename pattern, pairs theme files only when names end in `_1.pkg` and `_2.pkg`, and emits four bulk avatar-pack entries rather than individual avatar entries. Reported avatar totals describe pack contents, not individual manifest records.
-6. **Runtime startup needs validation.** `main.cpp` does not check SDL/window/renderer/controller initialization failures, and first-launch manifest seeding uses the path `app0:/manifest/manifest.json`, which must be verified against the PS4 filesystem conventions and the actual package layout.
+6. **Runtime startup needs validation.** `main.cpp` does not check SDL/window/renderer/controller initialization failures. The seed path has been corrected to `/app0/manifest/manifest.json`, consistent with OpenOrbis package filesystem conventions, but still needs hardware verification.
 7. **No PS4 hardware test.** Successful compilation alone will not prove the application launches, reads the bundled manifest, receives controller input, accesses storage, or handles downloads/install handoff on the user's firmware/GoldHEN setup.
 
 ## Changes made on this branch

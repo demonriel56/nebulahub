@@ -1,16 +1,18 @@
 # ✦ NEBULA HUB
 
-**The ultimate PS4 avatar and theme library**
-1,000+ avatars · 1,500+ themes · animated dynamic themes · DualShock 4 navigation
+**A native PS4 homebrew catalog for avatars and themes**
+Offline catalog browsing · DualShock 4 navigation · GoldHEN package staging
 
 ---
 
 ## What it is
 
-NEBULA HUB is a native PS4 homebrew application (`.pkg`) you install on a jailbroken PS4.
-It connects to a remote manifest, lets you browse thousands of avatars and themes by category,
-search by name or series (Naruto, God of War, etc.), download them, and install them directly
-from the app.
+NEBULA HUB is a native PS4 homebrew application (`.pkg`) for jailbroken PS4 consoles.
+The current seed catalog is bundled inside the PKG so it can be browsed offline. It contains
+4 bulk avatar-pack records and 21 theme PKG-pair records. The UI supports category browsing,
+search, favorites, and a download queue. **Important: HTTP/HTTPS networking is still stubbed in
+the current source, so remote refreshes and content downloads do not work yet.** Package files
+that are staged by the app require manual installation through GoldHEN Package Installer.
 
 ---
 
@@ -18,8 +20,8 @@ from the app.
 
 | Source | Content | Count |
 |---|---|---|
-| `archive.org/ps4-jb-avatars` | Avatar FPKG packs | 1,100+ individual avatars |
-| `archive.org/ps4-permanent-themes-repository` | Official PSN theme PKGs | 1,500+ themes |
+| `archive.org/ps4-jb-avatars` | Bulk avatar FPKG packs | 4 pack records in the current manifest |
+| `archive.org/ps4-permanent-themes-repository` | Split theme PKG pairs | 21 theme records in the current manifest |
 
 ---
 
@@ -59,7 +61,7 @@ This is the **recommended path** if you're on Android.
 1. Once the build goes green (✅), tap it
 2. Scroll to **Artifacts** at the bottom
 3. Tap **nebulahub-pkg**
-4. It downloads as a `.zip` — extract it to get `nebulahub.pkg`
+4. It downloads as a `.zip` — extract it to get `IV0000-NEBU00001_00-NEBULAHUB0000001.pkg`
 
 ### Step 5 — Install on PS4
 
@@ -79,14 +81,14 @@ This is the **recommended path** if you're on Android.
 
 ## CUSTOMIZE THE MANIFEST URL
 
-Before uploading, open `src/nebula.h` and replace:
+The CDN URL is already configured for this repository. Only change it if you host your own manifest. The current values are:
 
 ```cpp
 #define MANIFEST_URL "https://your-username.github.io/nebulahub-cdn/manifest.json"
 #define CDN_BASE     "https://your-username.github.io/nebulahub-cdn"
 ```
 
-with your actual GitHub Pages URL (or any HTTPS server you control).
+
 
 **To host the manifest on GitHub Pages for free:**
 
@@ -114,18 +116,19 @@ with your actual GitHub Pages URL (or any HTTPS server you control).
 | L1 / R1 | Filter tabs (in search) |
 | OPTIONS | Back / quit |
 
-**To install an avatar:**
-1. Avatars → pick category → select item → ✕
-2. Preview screen → DOWNLOAD & INSTALL → ✕
-3. Wait for download (see Downloads screen)
-4. Launch **Avatar Changer (LAPY)** on your PS4 — the avatar will be there
+**Avatar workflow (once networking is implemented):**
+1. Avatars → choose a pack or avatar → preview.
+2. The app can stage a bulk avatar PKG in `/data/pkg/` or copy an individual `.xavatar` to `/data/AVATARS/`.
+3. Bulk PKGs must be installed manually through GoldHEN Package Installer; individual avatars are applied with a compatible Avatar Changer.
 
-**To install a theme:**
-1. Themes → pick category → select item → ✕
-2. Preview screen → DOWNLOAD & INSTALL → ✕
-3. Both PKG parts download automatically
-4. Theme installs via GoldHEN's PKG installer
-5. Go to **Settings → Themes → My Themes** to apply
+**Current limitation:** downloads cannot run yet because the HTTP client is stubbed.
+
+**Theme workflow (once networking is implemented):**
+1. Themes → choose a theme → preview.
+2. The two split PKG parts are staged in `/data/pkg/`.
+3. Install both parts manually with GoldHEN Package Installer, then choose the theme in **Settings → Themes**.
+
+**Current limitation:** the app does not invoke GoldHEN's installer automatically.
 
 ---
 
@@ -168,10 +171,10 @@ nebulahub/
 | Problem | Fix |
 |---|---|
 | Build fails: `clang not found` | Actions runner installs it — wait for step 2 to complete |
-| Build fails: `PkgTool.Core not found` | AppVeyor link stale — download manually from LibOrbisPkg releases |
+| Build fails: `PkgTool.Core not found` | Check the OpenOrbis toolchain Docker image used by the Actions workflow |
 | PKG installs but app crashes on launch | Missing SDL2 stubs in toolchain — ensure OpenOrbis release has SDL2_stub |
-| App opens but shows "No content" | Manifest URL in nebula.h is placeholder — set your CDN URL |
-| Download fails on PS4 | PS4 needs internet — test with GoldHEN's browser first |
+| App shows an empty catalog | Confirm the bundled manifest is present in the PKG and the app can read `/app0/manifest/manifest.json` |
+| Download fails on PS4 | Network support is not implemented in this build yet; this is a known blocker |
 | Avatar doesn't appear in Avatar Changer | Avatar Changer (LAPY20015) must be installed separately |
 | Theme doesn't appear in Settings | PKG install may still be running — wait 60s and check |
 
@@ -179,11 +182,20 @@ nebulahub/
 
 ## ADDING MORE CONTENT
 
-Run the manifest generator to pull the full 1,500+ theme list from archive.org:
+Run the manifest generator to discover theme PKG pairs from the Archive.org directory listing:
 
 ```bash
 python3 scripts/gen_manifest.py --output manifest/manifest.json
 ```
 
 Upload the new manifest to your `nebulahub-cdn` repo — no PKG rebuild needed.
-The app fetches the manifest on launch and updates its local database automatically.
+The app currently cannot fetch the remote manifest because its HTTP client is stubbed. A successful PKG build is not yet a hardware-tested release.
+
+
+## Current development status
+
+- GitHub Actions has produced a 6.4 MB PKG and passed OpenOrbis package validation on the repair branch.
+- The app's bundled manifest path now uses the PS4 /app0/ mount, and the build creates a 512×512, 24-bit icon0.png.
+- Completed downloads are wired to stage avatar/theme files, with manual GoldHEN installation instructions. This path is not usable until networking works.
+- The current catalog snapshot has 4 avatar-pack records and 21 theme records; the larger item totals previously shown were misleading.
+- No successful launch or download has been tested on PS4 hardware. Do not treat the current artifact as a finished release.
