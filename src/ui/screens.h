@@ -124,6 +124,7 @@ private:
     float          pulse_     = 0.f;
     std::string    statusMsg_;
     bool           downloading_ = false;
+    bool           downloadHandled_ = false;
 };
 
 class DownloadsScreen : public Screen {
