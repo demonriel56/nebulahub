@@ -60,6 +60,7 @@ public:
     // Async manifest fetch
     void fetchManifestAsync(std::function<void(bool)> cb);
     std::string getManifest() const;
+    void pumpCallbacks(); // execute async completions on the UI/main thread
 
     // Thumbnail fetch (cached to disk)
     // Returns SDL_Surface* as void* to avoid SDL include here
@@ -85,6 +86,11 @@ private:
 
     std::vector<DownloadJob> queue_;
     mutable std::mutex       qMu_;
+    mutable std::mutex       manifestMu_;
+    std::mutex               asyncMu_;
+    std::mutex               callbackMu_;
+    std::vector<std::thread> asyncThreads_;
+    std::vector<std::function<void()>> callbacks_;
     std::thread              worker_;
     std::atomic<bool>        running_{true};
 
