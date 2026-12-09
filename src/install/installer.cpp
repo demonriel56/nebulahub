@@ -51,15 +51,15 @@ bool Installer::installAvatar(const ContentEntry& entry,
     }
 
     if (entry.fileFormat == "xavatar_fpkg") {
-        // This is a BULK FPKG (F1nnish pack) — we install it as a PKG
-        // then the user applies individual avatars from Avatar Changer
-        bool ok = launchPkgInstall(entry.localPath);
+        // Stage the bulk package for GoldHEN's manual Package Installer.
+        std::string staged = std::string(PKG_INSTALL_DIR) + entry.id + ".pkg";
+        bool ok = stagePkgForManualInstall(entry.localPath, staged);
         if (ok) {
             notify("NEBULA HUB",
-                   "Avatar pack installed! Open Avatar Changer (LAPY) to apply.");
-            cb(true, "");
+                   "Avatar PKG copied to /data/pkg. Install it with GoldHEN Package Installer, then apply it in Avatar Changer.");
+            cb(true, staged);
         } else {
-            cb(false, "PKG install failed");
+            cb(false, "Could not copy avatar PKG to /data/pkg");
         }
         return ok;
     }
@@ -101,33 +101,22 @@ bool Installer::installTheme(const ContentEntry& entry,
         return false;
     }
 
-    // Trigger install of the stub — PS4 picks up the payload automatically
-    bool ok = launchPkgInstall(stub);
-    if (ok) {
-        notify("NEBULA HUB",
-               std::string("Installing: ") + entry.name + "\nGo to Settings → Themes");
-        cb(true, "");
-    } else {
-        cb(false, "PKG install trigger failed");
-    }
-    return ok;
+    // The app cannot silently invoke GoldHEN's installer. Leave both
+    // files staged and tell the user to install them manually.
+    notify("NEBULA HUB",
+           std::string("Theme files copied to /data/pkg: ") + entry.name +
+           ". Install the _1 and _2 packages with GoldHEN Package Installer, then choose it in Settings > Themes.");
+    cb(true, stub + "|" + payload);
+    return true;
 }
 
 // ─────────────────────────────────────────────
-//  PKG install trigger (same method as 4PT / FPKGi)
+//  PKG staging for GoldHEN's manual Package Installer
 // ─────────────────────────────────────────────
 
-bool Installer::launchPkgInstall(const std::string& pkgPath) {
-    // NOTE: there is no documented single-call PS4 SDK function that
-    // triggers a PKG install from inside a homebrew app. Real homebrew
-    // tools (4PT, FPKGi) copy the PKG into a GoldHEN-watched folder and
-    // rely on GoldHEN's own background installer to pick it up, or on
-    // the user manually opening GoldHEN's Package Installer. We've
-    // already copied the file to PKG_INSTALL_DIR by this point (see
-    // installTheme/installAvatar above) — that's the real, verified
-    // part. This function just confirms the file landed there.
-    struct stat st{};
-    return stat(pkgPath.c_str(), &st) == 0;
+bool Installer::stagePkgForManualInstall(const std::string& src,
+                                          const std::string& dst) {
+    return copyFile(src, dst);
 }
 
 bool Installer::isPkgInstallPending(const std::string& contentId) {
