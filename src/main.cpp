@@ -41,8 +41,7 @@ int main() {
         return 1;
     }
     IMG_Init(IMG_INIT_PNG | IMG_INIT_JPG);
-    // TTF_Init() removed — SDL2_ttf isn't bundled in this toolchain image.
-    // Text rendering is temporarily disabled; see Renderer::text().
+    // TTF_Init() is not used; the renderer draws text with its built-in bitmap font.
 
     SDL_Window* window = SDL_CreateWindow(
         "NEBULA HUB",
@@ -125,7 +124,7 @@ int main() {
 
     // Cleanup
     db.save("/data/NEBULAHUB/db.json");
-    // TTF_Quit() removed to match — see note above.
+    // No SDL_ttf subsystem was initialized.
     IMG_Quit();
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
