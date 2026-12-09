@@ -17,6 +17,7 @@ struct ContentEntry {
     std::string  subcategory;
     bool         animated   = false;
     std::string  previewUrl;
+    std::string  previewPath;        // cached thumbnail path; never reused for downloaded content
     std::string  downloadUrl;        // for avatars: xavatar fpkg url
     std::string  pkgStubUrl;         // for themes: _1.pkg url
     std::string  pkgPayloadUrl;      // for themes: _2.pkg url
