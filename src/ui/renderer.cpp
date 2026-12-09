@@ -85,8 +85,8 @@ const Renderer::Glyph& Renderer::getGlyph(uint32_t codepoint, int size, bool bol
     SDL_Surface* surface = SDL_CreateRGBSurfaceWithFormat(
         0, glyph.width, glyph.height, 32, SDL_PIXELFORMAT_RGBA32);
     if (surface) {
-        SDL_LockSurface(surface);
         SDL_FillRect(surface, nullptr, SDL_MapRGBA(surface->format, 255, 255, 255, 0));
+        SDL_LockSurface(surface);
         for (int row = 0; row < 8; ++row) {
             unsigned char bits = font8x8_basic[cp][row];
             int y0 = (row * size) / 8;
