@@ -655,7 +655,18 @@ void PreviewScreen::update(ScreenCtx& ctx) {
 
     if (ctx.ctrl.pressed(PAD_BUTTON_CROSS) && !downloading_) {
         if (btnIdx_ == 0) {
-            // Download + install
+            auto enqueueOrRetry = [&](const DownloadJob& job) {
+                const auto queued = ctx.net.queueSnapshot();
+                for (const auto& existing : queued) {
+                    if (existing.id == job.id && existing.url == job.url) {
+                        if (existing.state == InstallState::Error)
+                            ctx.net.retry(existing.id);
+                        return;
+                    }
+                }
+                ctx.net.enqueue(job);
+            };
+
             if (entry_->type == ContentType::Avatar) {
                 DownloadJob job;
                 job.id      = entry_->id;
@@ -664,13 +675,13 @@ void PreviewScreen::update(ScreenCtx& ctx) {
                 job.destPath= std::string(DOWNLOAD_DIR) + entry_->id + extension;
                 job.totalBytes = entry_->fileSize;
                 job.state   = InstallState::Queued;
-                ctx.net.enqueue(job);
+                enqueueOrRetry(job);
                 ctx.db.setInstallState(entry_->id, InstallState::Queued, job.destPath);
                 statusMsg_ = "Queued for download";
                 downloadHandled_ = false;
                 downloading_ = true;
             } else {
-                // Theme: enqueue both PKG parts
+                // Theme: enqueue or retry both PKG parts independently.
                 DownloadJob j1, j2;
                 j1.id      = entry_->id + "_stub";
                 j1.url     = entry_->pkgStubUrl;
@@ -680,8 +691,8 @@ void PreviewScreen::update(ScreenCtx& ctx) {
                 j2.url     = entry_->pkgPayloadUrl;
                 j2.destPath= std::string(DOWNLOAD_DIR) + entry_->id + "_2.pkg";
                 j2.totalBytes = entry_->payloadSize;
-                ctx.net.enqueue(j1);
-                ctx.net.enqueue(j2);
+                enqueueOrRetry(j1);
+                enqueueOrRetry(j2);
                 ctx.db.setInstallState(entry_->id, InstallState::Queued);
                 statusMsg_ = "Theme queued — both parts downloading";
                 downloadHandled_ = false;
