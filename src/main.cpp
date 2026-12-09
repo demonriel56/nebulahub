@@ -36,7 +36,10 @@ int main() {
     sceUserServiceGetInitialUser(&userId);
 
     // SDL init
-    SDL_Init(SDL_INIT_VIDEO);  // audio never used — dropping it avoids pulling in SceAudioOut
+    if (SDL_Init(SDL_INIT_VIDEO) != 0) {
+        std::printf("[NEBULA HUB] SDL_Init failed: %s\n", SDL_GetError());
+        return 1;
+    }
     IMG_Init(IMG_INIT_PNG | IMG_INIT_JPG);
     // TTF_Init() removed — SDL2_ttf isn't bundled in this toolchain image.
     // Text rendering is temporarily disabled; see Renderer::text().
@@ -49,12 +52,33 @@ int main() {
         SDL_WINDOW_FULLSCREEN
     );
 
+    if (!window) {
+        std::printf("[NEBULA HUB] SDL_CreateWindow failed: %s\n", SDL_GetError());
+        IMG_Quit();
+        SDL_Quit();
+        return 1;
+    }
+
     SDL_Renderer* renderer = SDL_CreateRenderer(
         window, -1,
         SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC
     );
+    if (!renderer) {
+        std::printf("[NEBULA HUB] SDL_CreateRenderer failed: %s\n", SDL_GetError());
+        SDL_DestroyWindow(window);
+        IMG_Quit();
+        SDL_Quit();
+        return 1;
+    }
 
-    SDL_RenderSetLogicalSize(renderer, SCREEN_W, SCREEN_H);
+    if (SDL_RenderSetLogicalSize(renderer, SCREEN_W, SCREEN_H) != 0) {
+        std::printf("[NEBULA HUB] SDL_RenderSetLogicalSize failed: %s\n", SDL_GetError());
+        SDL_DestroyRenderer(renderer);
+        SDL_DestroyWindow(window);
+        IMG_Quit();
+        SDL_Quit();
+        return 1;
+    }
 
     // Core systems
     Renderer  gfx(renderer);
