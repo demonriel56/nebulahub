@@ -29,9 +29,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p assets/fonts sce_sys
-          cp /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf assets/fonts/NotoSans-Regular.ttf
-          cp /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf assets/fonts/NotoSans-Bold.ttf
+          mkdir -p sce_sys
           convert -size 228x128 gradient:'#0D0D1A-#1A0A30' \
             -font DejaVu-Sans-Bold -pointsize 18 -fill '#9B4FFF' -annotate +14+42 'NEBULA HUB' \
             -fill '#AAAACC' -pointsize 13 -annotate +14+62 'Avatar & Theme Library' sce_sys/icon0.png
@@ -40,8 +38,6 @@ jobs:
             -font DejaVu-Sans -pointsize 36 -fill '#6666AA' -gravity Center -annotate +0+20 'The Ultimate PS4 Customization Library' sce_sys/pic0.png
           cp sce_sys/pic0.png sce_sys/bg0.png
           test -s sce_sys/icon0.png
-          test -s assets/fonts/NotoSans-Regular.ttf
-          test -s assets/fonts/NotoSans-Bold.ttf
 
       - name: Build OpenOrbis packaging helpers
         shell: bash
