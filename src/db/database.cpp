@@ -217,37 +217,61 @@ void Database::parseJson(const std::string& json) {
     }
 }
 
+static std::string jsonEscape(const std::string& value) {
+    std::string out;
+    out.reserve(value.size() + 8);
+    for (unsigned char ch : value) {
+        switch (ch) {
+            case '"':  out += "\\\""; break;
+            case '\\': out += "\\\\"; break;
+            case '\b': out += "\\b"; break;
+            case '\f': out += "\\f"; break;
+            case '\n': out += "\\n"; break;
+            case '\r': out += "\\r"; break;
+            case '\t': out += "\\t"; break;
+            default:
+                // JSON forbids unescaped control bytes. Preserve printable UTF-8
+                // bytes and replace other control bytes with a plain space.
+                out += (ch < 0x20) ? ' ' : (char)ch;
+                break;
+        }
+    }
+    return out;
+}
+
 std::string Database::serializeJson() const {
-    // Write compact JSON for persistence
+    // Write compact, valid JSON for persistence. Every string field must be
+    // escaped because remote names/URLs and local paths are not trusted input.
     std::ostringstream o;
     o << "{\"timestamp\":" << manifestTimestamp_ << ",\"entries\":[\n";
     bool first = true;
-    for (auto& [id, e] : entries_) {
+    for (const auto& pair : entries_) {
+        const ContentEntry& e = pair.second;
         if (!first) o << ",\n";
         first = false;
-        o << "{\"id\":\"" << e.id << "\","
-          << "\"name\":\"" << e.name << "\","
-          << "\"type\":\"" << (e.type==ContentType::Theme?"theme":"avatar") << "\","
-          << "\"category\":\"" << e.category << "\","
-          << "\"subcategory\":\"" << e.subcategory << "\","
-          << "\"animated\":" << (e.animated?"true":"false") << ","
-          << "\"preview_url\":\"" << e.previewUrl << "\","
-          << "\"download_url\":\"" << e.downloadUrl << "\","
-          << "\"pkg_stub_url\":\"" << e.pkgStubUrl << "\","
-          << "\"pkg_payload_url\":\"" << e.pkgPayloadUrl << "\","
+        o << "{\"id\":\"" << jsonEscape(e.id) << "\","
+          << "\"name\":\"" << jsonEscape(e.name) << "\","
+          << "\"type\":\"" << (e.type == ContentType::Theme ? "theme" : "avatar") << "\","
+          << "\"category\":\"" << jsonEscape(e.category) << "\","
+          << "\"subcategory\":\"" << jsonEscape(e.subcategory) << "\","
+          << "\"animated\":" << (e.animated ? "true" : "false") << ","
+          << "\"preview_url\":\"" << jsonEscape(e.previewUrl) << "\","
+          << "\"download_url\":\"" << jsonEscape(e.downloadUrl) << "\","
+          << "\"pkg_stub_url\":\"" << jsonEscape(e.pkgStubUrl) << "\","
+          << "\"pkg_payload_url\":\"" << jsonEscape(e.pkgPayloadUrl) << "\","
           << "\"file_size\":" << e.fileSize << ","
           << "\"stub_size\":" << e.stubSize << ","
           << "\"payload_size\":" << e.payloadSize << ","
-          << "\"file_format\":\"" << e.fileFormat << "\","
-          << "\"source\":\"" << e.source << "\","
-          << "\"install_method\":\"" << e.installMethod << "\","
+          << "\"file_format\":\"" << jsonEscape(e.fileFormat) << "\","
+          << "\"source\":\"" << jsonEscape(e.source) << "\","
+          << "\"install_method\":\"" << jsonEscape(e.installMethod) << "\","
           << "\"install_state\":" << (int)e.installState << ","
-          << "\"favorite\":" << (e.favorite?"true":"false") << ","
-          << "\"local_path\":\"" << e.localPath << "\","
+          << "\"favorite\":" << (e.favorite ? "true" : "false") << ","
+          << "\"local_path\":\"" << jsonEscape(e.localPath) << "\","
           << "\"tags\":[";
         for (size_t i = 0; i < e.tags.size(); ++i) {
             if (i) o << ",";
-            o << "\"" << e.tags[i] << "\"";
+            o << "\"" << jsonEscape(e.tags[i]) << "\"";
         }
         o << "]}";
     }
