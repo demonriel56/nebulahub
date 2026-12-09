@@ -29,11 +29,27 @@
 int main() {
 
     // PS4 service init
-    sceUserServiceInitialize(nullptr);
-    scePadInit();
+    const int userInit = sceUserServiceInitialize(nullptr);
+    if (userInit < 0) {
+        std::printf("[NEBULA HUB] sceUserServiceInitialize failed: 0x%08X\n",
+                    static_cast<unsigned int>(userInit));
+        return 1;
+    }
 
-    OrbisUserServiceUserId userId = 0;   // real signature: int sceUserServiceGetInitialUser(int*)
-    sceUserServiceGetInitialUser(&userId);
+    const int padInit = scePadInit();
+    if (padInit < 0) {
+        std::printf("[NEBULA HUB] scePadInit failed: 0x%08X\n",
+                    static_cast<unsigned int>(padInit));
+        return 1;
+    }
+
+    OrbisUserServiceUserId userId = 0;
+    const int userResult = sceUserServiceGetInitialUser(&userId);
+    if (userResult < 0) {
+        std::printf("[NEBULA HUB] sceUserServiceGetInitialUser failed: 0x%08X\n",
+                    static_cast<unsigned int>(userResult));
+        return 1;
+    }
 
     // SDL init
     if (SDL_Init(SDL_INIT_VIDEO) != 0) {
