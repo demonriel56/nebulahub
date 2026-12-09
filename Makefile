@@ -115,8 +115,8 @@ sce_sys/param.sfo:
 >$(PKGTOOL) sfo_setentry $@ TITLE_ID --type Utf8 --maxsize 12 --value '$(TITLE_ID)'
 >$(PKGTOOL) sfo_setentry $@ VERSION --type Utf8 --maxsize 8 --value '$(VERSION)'
 
-pkg.gp4: eboot.bin sce_sys/param.sfo sce_sys/icon0.png manifest/manifest.json
->$(CREATE_GP4) -out=$@ -content-id=$(CONTENT_ID) --files "eboot.bin sce_sys/param.sfo sce_sys/icon0.png manifest/manifest.json"
+pkg.gp4: eboot.bin sce_sys/param.sfo sce_sys/icon0.png sce_sys/pic0.png manifest/manifest.json
+>$(CREATE_GP4) -out=$@ -content-id=$(CONTENT_ID) --files "eboot.bin sce_sys/param.sfo sce_sys/icon0.png sce_sys/pic0.png manifest/manifest.json"
 
 pkg: pkg.gp4
 >$(PKGTOOL) pkg_build $< .
