@@ -125,6 +125,7 @@ int main() {
             if (ev.type == SDL_QUIT) running = false;
         }
 
+        net.pumpCallbacks();
         ctrl.poll();
 
         if (ctrl.pressed(PAD_BUTTON_OPTIONS)) {
