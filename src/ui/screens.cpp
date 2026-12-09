@@ -12,7 +12,7 @@
 
 ScreenManager::ScreenManager(Renderer& gfx, Database& db, Fetcher& net,
                               Controller& ctrl, Installer& installer)
-    : ctx_{gfx, db, net, ctrl, installer} {}
+    : ctx_{gfx, db, net, ctrl, installer, this} {}
 
 void ScreenManager::push(ScreenID id, void* param) {
     stack_.push_back(makeScreen(id, param));
@@ -83,13 +83,12 @@ void HomeScreen::update(ScreenCtx& ctx) {
         int prev = selectedIdx_ - 3;
         if (prev >= 0) selectedIdx_ = prev;
     }
-    if (ctx.ctrl.pressed(PAD_BUTTON_CROSS)) {
-        // Push target screen (not for preview — no entry selected here)
-        // We re-use a push on the ScreenManager... but we don't have direct access
-        // The main loop will detect cross pressed on home; in a real impl the
-        // ScreenManager is passed as a ref or via callback. Here we store intent:
-        // (simplified — in production wire via callback lambda)
-    }
+    if (ctx.ctrl.pressed(PAD_BUTTON_CROSS) && ctx.manager)
+        ctx.manager->push(tiles_[selectedIdx_].target);
+    if (ctx.ctrl.pressed(PAD_BUTTON_TRIANGLE) && ctx.manager)
+        ctx.manager->push(ScreenID::Favorites);
+    if (ctx.ctrl.pressed(PAD_BUTTON_SQUARE) && ctx.manager)
+        ctx.manager->push(ScreenID::Search);
 }
 
 void HomeScreen::render(ScreenCtx& ctx) {
@@ -296,11 +295,13 @@ void LibraryScreen::update(ScreenCtx& ctx) {
         loadThumb(ctx, entries_[selIdx]);
     }
 
-    if (ctx.ctrl.pressed(PAD_BUTTON_TRIANGLE)) {
-        int idx = rowIdx_ * cols + colIdx_;
-        if (idx < (int)entries_.size())
-            ctx.db.toggleFavorite(entries_[idx]->id);
-    }
+    int idx = rowIdx_ * cols + colIdx_;
+    if (ctx.ctrl.pressed(PAD_BUTTON_TRIANGLE) && idx < (int)entries_.size())
+        ctx.db.toggleFavorite(entries_[idx]->id);
+    if (ctx.ctrl.pressed(PAD_BUTTON_CROSS) && idx < (int)entries_.size() && ctx.manager)
+        ctx.manager->push(ScreenID::ItemPreview, entries_[idx]);
+    if (ctx.ctrl.pressed(PAD_BUTTON_CIRCLE) && ctx.manager)
+        ctx.manager->pop();
 }
 
 void LibraryScreen::render(ScreenCtx& ctx) {
@@ -395,6 +396,11 @@ void SearchScreen::update(ScreenCtx& ctx) {
         filterMode_ = (filterMode_ + 1) % 4;
         doSearch(ctx);
     }
+    if (ctx.ctrl.pressed(PAD_BUTTON_CROSS) && !results_.empty() &&
+        selIdx_ < (int)results_.size() && ctx.manager)
+        ctx.manager->push(ScreenID::ItemPreview, results_[selIdx_]);
+    if (ctx.ctrl.pressed(PAD_BUTTON_CIRCLE) && ctx.manager)
+        ctx.manager->pop();
 }
 
 void SearchScreen::drawResultCard(ScreenCtx& ctx, ContentEntry* e, int y, bool focused) {
@@ -484,6 +490,16 @@ void PreviewScreen::update(ScreenCtx& ctx) {
 
     if (ctx.ctrl.pressed(PAD_BUTTON_DPAD_RIGHT)) btnIdx_ = (btnIdx_ + 1) % 3;
     if (ctx.ctrl.pressed(PAD_BUTTON_DPAD_LEFT))  btnIdx_ = (btnIdx_ - 1 + 3) % 3;
+
+    if (ctx.ctrl.pressed(PAD_BUTTON_CIRCLE) && ctx.manager) {
+        ctx.manager->pop();
+        return;
+    }
+
+    if (ctx.ctrl.pressed(PAD_BUTTON_CROSS) && btnIdx_ == 2 && ctx.manager) {
+        ctx.manager->pop();
+        return;
+    }
 
     if (ctx.ctrl.pressed(PAD_BUTTON_CROSS) && !downloading_) {
         if (btnIdx_ == 0) {
@@ -660,6 +676,10 @@ void PreviewScreen::render(ScreenCtx& ctx) {
 // ─────────────────────────────────────────────
 
 void DownloadsScreen::update(ScreenCtx& ctx) {
+    if (ctx.ctrl.pressed(PAD_BUTTON_CIRCLE) && ctx.manager) {
+        ctx.manager->pop();
+        return;
+    }
     auto jobs = ctx.net.queueSnapshot();
     if (ctx.ctrl.pressed(PAD_BUTTON_DPAD_DOWN) && selIdx_ < (int)jobs.size()-1) selIdx_++;
     if (ctx.ctrl.pressed(PAD_BUTTON_DPAD_UP)   && selIdx_ > 0) selIdx_--;
@@ -734,9 +754,19 @@ void DownloadsScreen::render(ScreenCtx& ctx) {
 // ─────────────────────────────────────────────
 
 void FavoritesScreen::update(ScreenCtx& ctx) {
+    if (ctx.ctrl.pressed(PAD_BUTTON_CIRCLE) && ctx.manager) {
+        ctx.manager->pop();
+        return;
+    }
     favs_ = ctx.db.favorites();
     if (ctx.ctrl.pressed(PAD_BUTTON_DPAD_DOWN) && selIdx_ < (int)favs_.size()-1) selIdx_++;
     if (ctx.ctrl.pressed(PAD_BUTTON_DPAD_UP)   && selIdx_ > 0) selIdx_--;
+    if (ctx.ctrl.pressed(PAD_BUTTON_CROSS) && !favs_.empty() &&
+        selIdx_ < (int)favs_.size() && ctx.manager)
+        ctx.manager->push(ScreenID::ItemPreview, favs_[selIdx_]);
+    if (ctx.ctrl.pressed(PAD_BUTTON_TRIANGLE) && !favs_.empty() &&
+        selIdx_ < (int)favs_.size())
+        ctx.db.toggleFavorite(favs_[selIdx_]->id);
 }
 
 void FavoritesScreen::render(ScreenCtx& ctx) {
@@ -769,6 +799,10 @@ void FavoritesScreen::render(ScreenCtx& ctx) {
 // ─────────────────────────────────────────────
 
 void SettingsScreen::update(ScreenCtx& ctx) {
+    if (ctx.ctrl.pressed(PAD_BUTTON_CIRCLE) && ctx.manager) {
+        ctx.manager->pop();
+        return;
+    }
     if (settings_.empty()) {
         settings_ = {
             {"Manifest URL",    MANIFEST_URL},
